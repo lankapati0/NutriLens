@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.akhilav.nutrilens.data.local.dao.FastingSessionDao
+import com.akhilav.nutrilens.data.local.dao.FitnessGoalDao
 import com.akhilav.nutrilens.data.local.dao.FoodConsumptionDao
 import com.akhilav.nutrilens.data.local.dao.MealPlanDao
 import com.akhilav.nutrilens.data.local.dao.ProductDao
@@ -13,7 +14,9 @@ import com.akhilav.nutrilens.data.local.dao.SleepDao
 import com.akhilav.nutrilens.data.local.dao.UserProfileDao
 import com.akhilav.nutrilens.data.local.dao.WaterIntakeDao
 import com.akhilav.nutrilens.data.local.dao.WeightEntryDao
+import com.akhilav.nutrilens.data.local.dao.WeightGoalDao
 import com.akhilav.nutrilens.data.local.entity.FastingSessionEntity
+import com.akhilav.nutrilens.data.local.entity.FitnessGoalEntity
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
 import com.akhilav.nutrilens.data.local.entity.MealPlanEntity
 import com.akhilav.nutrilens.data.local.entity.ProductEntity
@@ -22,12 +25,13 @@ import com.akhilav.nutrilens.data.local.entity.SleepEntity
 import com.akhilav.nutrilens.data.local.entity.UserProfileEntity
 import com.akhilav.nutrilens.data.local.entity.WaterIntakeEntity
 import com.akhilav.nutrilens.data.local.entity.WeightEntryEntity
+import com.akhilav.nutrilens.data.local.entity.WeightGoalEntity
 
 @Database(
     entities = [ProductEntity::class, FoodConsumptionEntity::class, ScanHistoryEntity::class, MealPlanEntity::class,
         WaterIntakeEntity::class, UserProfileEntity::class, WeightEntryEntity::class,
-        FastingSessionEntity::class, SleepEntity::class],
-    version = 17,
+        FastingSessionEntity::class, SleepEntity::class, WeightGoalEntity::class, FitnessGoalEntity::class],
+    version = 20,
     exportSchema = false
 )
 abstract class NutriLensDatabase : RoomDatabase(){
@@ -40,6 +44,8 @@ abstract class NutriLensDatabase : RoomDatabase(){
     abstract fun weightEntryDao(): WeightEntryDao
     abstract fun fastingSessionDao(): FastingSessionDao
     abstract fun sleepDao(): SleepDao
+    abstract fun weightGoalDao(): WeightGoalDao
+    abstract fun fitnessGoalDao(): FitnessGoalDao
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -266,9 +272,50 @@ abstract class NutriLensDatabase : RoomDatabase(){
                 )
             }
         }
-
-        
-
+        val MIGRATION_17_18 = object : Migration(17,18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS weight_goal (
+                id INTEGER NOT NULL PRIMARY KEY,
+                targetWeightKg REAL NOT NULL,
+                updatedAt INTEGER NOT NULL
+            )
+            """.trimIndent()
+                )
+            }
+        }
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE weight_goal ADD COLUMN startingWeightKg REAL NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                            """UPDATE weight_goal
+                    SET startingWeightKg = (SELECT weightKg FROM weight_entries ORDER BY recordedAt DESC LIMIT 1)
+                    WHERE startingWeightKg = 0 AND EXISTS (SELECT 1 FROM weight_entries)
+                    """.trimIndent())
+            }
+        }
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS fitness_goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                title TEXT NOT NULL,
+                goalType TEXT NOT NULL,
+                targetValue REAL NOT NULL,
+                currentValue REAL NOT NULL DEFAULT 0.0,
+                unit TEXT NOT NULL,
+                startDate INTEGER NOT NULL,
+                targetDate INTEGER NOT NULL,
+                isCompleted INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+                )
+            }
+        }
 
     }
 }

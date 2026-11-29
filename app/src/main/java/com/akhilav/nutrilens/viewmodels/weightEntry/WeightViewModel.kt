@@ -1,5 +1,6 @@
 package com.akhilav.nutrilens.viewmodels.weightEntry
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.repository.WeightRepository
@@ -29,6 +30,14 @@ class WeightViewModel @Inject constructor(
             null
         )
 
+    val weightGoal = repository
+        .getWeightGoal()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            null
+        )
+
     fun saveWeight(weightKg: Double){
         if(weightKg <=0) return
         viewModelScope.launch {
@@ -36,5 +45,20 @@ class WeightViewModel @Inject constructor(
         }
     }
 
+    fun saveWeightGoal(targetWeightKg: Double){
+        val currentWeight = latestWeight.value?.weightKg ?: return
+        if(targetWeightKg<=0) return
+        val startingWeight = weightGoal.value?.startingWeightKg ?: currentWeight
+
+        viewModelScope.launch {
+            repository.saveWeightGoal(targetWeightKg,startingWeight)
+        }
+    }
+
+    fun resetWeightGoal(){
+        viewModelScope.launch {
+            repository.resetWeightGoal()
+        }
+    }
 
 }

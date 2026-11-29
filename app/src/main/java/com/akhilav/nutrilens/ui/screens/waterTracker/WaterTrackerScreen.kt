@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +66,7 @@ import java.util.Locale
 
  @Composable
  fun WaterTrackerScreen(
+     onViewDetail:()-> Unit,
      viewmodel: WaterTrackerViewModel = hiltViewModel()
  ) {
      val waterEntries: List<WaterIntakeEntity> by viewmodel.todayWaterIntake.collectAsStateWithLifecycle()
@@ -163,7 +166,20 @@ import java.util.Locale
          }
 
          WeeklyWaterChart(weeklyEntries,dailyGoal)
+         OutlinedButton(
+             onClick = onViewDetail,
+             modifier = Modifier.fillMaxWidth(),
+             shape = RoundedCornerShape(16.dp)
+         ) {
+             Icon(
+                 imageVector = Icons.Outlined.Analytics,
+                 contentDescription = null
+             )
 
+             Spacer(modifier = Modifier.width(8.dp))
+
+             Text("View Water Insights")
+         }
          // Add Water
          Text(
              text = "Add Water",
@@ -500,7 +516,6 @@ import java.util.Locale
      }
  }
  @SuppressLint("RememberReturnType")
-
  @Composable
  fun WeeklyWaterChart(
      entries: List<WaterIntakeEntity>,

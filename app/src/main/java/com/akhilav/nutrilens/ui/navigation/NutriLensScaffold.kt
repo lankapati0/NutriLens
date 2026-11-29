@@ -48,7 +48,6 @@ fun NutriLensScaffold(
     val drawerState = rememberDrawerState(
         initialValue = DrawerValue.Closed
     )
-
     val scope = rememberCoroutineScope()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -59,7 +58,8 @@ fun NutriLensScaffold(
         Screen.WaterDetail.route,
         Screen.FastingDetail.route,
         Screen.HistoryDetail.route,
-        Screen.MealPlannerDetail.route
+        Screen.MealPlannerDetail.route,
+        Screen.NutritionInsights.route
     )
 
     val isDetailScreen = currentRoute in detailRoutes
@@ -121,8 +121,12 @@ fun NutriLensScaffold(
                 TopAppBar(
                     title = {
                         Text(text = when(currentRoute){
-                            Screen.SleepDetail.route -> "Sleep Details"
-                            Screen.WeightDetail.route -> "Weight Details"
+                            Screen.SleepDetail.route -> "Sleep Insights"
+                            Screen.WeightDetail.route -> "Weight Insights"
+                            Screen.WaterDetail.route -> "Water Insights"
+                            Screen.FastingDetail.route -> "Fasting Insights"
+                            Screen.NutritionInsights.route -> "Nutrition Insights"
+                            Screen.FitnessGoals.route -> "Fitness Goals"
                             else -> "NutriLens"
                         })
                     },

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.work.impl.Migration_15_16
 import com.akhilav.nutrilens.data.local.dao.FastingSessionDao
+import com.akhilav.nutrilens.data.local.dao.FitnessGoalDao
 import com.akhilav.nutrilens.data.local.dao.FoodConsumptionDao
 import com.akhilav.nutrilens.data.local.dao.MealPlanDao
 import com.akhilav.nutrilens.data.local.dao.ProductDao
@@ -12,6 +13,7 @@ import com.akhilav.nutrilens.data.local.dao.SleepDao
 import com.akhilav.nutrilens.data.local.dao.UserProfileDao
 import com.akhilav.nutrilens.data.local.dao.WaterIntakeDao
 import com.akhilav.nutrilens.data.local.dao.WeightEntryDao
+import com.akhilav.nutrilens.data.local.dao.WeightGoalDao
 import com.akhilav.nutrilens.data.local.database.NutriLensDatabase
 import dagger.Module
 import dagger.Provides
@@ -36,7 +38,9 @@ object DatabaseModule {
                 NutriLensDatabase.MIGRATION_9_10,NutriLensDatabase.MIGRATION_10_11,
                 NutriLensDatabase.MIGRATION_11_12, NutriLensDatabase.MIGRATION_12_13,
                 NutriLensDatabase.MIGRATION_13_14, NutriLensDatabase.MIGRATION_14_15,
-                NutriLensDatabase.MIGRATION_15_16, NutriLensDatabase.MIGRATION_16_17)
+                NutriLensDatabase.MIGRATION_15_16, NutriLensDatabase.MIGRATION_16_17,
+                NutriLensDatabase.MIGRATION_17_18, NutriLensDatabase.MIGRATION_18_19,
+                NutriLensDatabase.MIGRATION_19_20)
             .build()
     }
 
@@ -79,4 +83,12 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideSleepDao(database: NutriLensDatabase): SleepDao = database.sleepDao()
+
+    @Provides
+    @Singleton
+    fun provideWeightGoalDao(database: NutriLensDatabase): WeightGoalDao = database.weightGoalDao()
+
+    @Provides
+    @Singleton
+    fun provideFitnessGoalDao(database: NutriLensDatabase): FitnessGoalDao = database.fitnessGoalDao()
 }

@@ -21,13 +21,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -69,7 +73,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun FastingTrackerScreen(
-    viewModel: FastingTrackerViewModel = hiltViewModel()
+    viewModel: FastingTrackerViewModel = hiltViewModel(),
+    onViewDetail:()-> Unit
 ){
     val colorScheme = MaterialTheme.colorScheme
 
@@ -311,9 +316,22 @@ fun FastingTrackerScreen(
                 modifier = Modifier.weight(1f)
             )
         }
+        OutlinedButton(
+            onClick = onViewDetail,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Analytics,
+                contentDescription = null
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("View Fasting Insights")
+        }
         FastingHistorySection(allSessions,selectedHistoryFilter,{selectedHistoryFilter = it})
 
         WeeklyAnalyticsSection(weeklyTotalSeconds, averangeFastSeconds, longestFastSeconds)
+
     }
 
 

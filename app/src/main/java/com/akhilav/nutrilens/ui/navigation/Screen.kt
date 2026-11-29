@@ -14,6 +14,7 @@ sealed class Screen(val route:String){
     data object Ingredients : Screen("ingredients")
     data object MealPlanner : Screen("meal_planner")
     data object MicroNutrients: Screen("micro_nutrients")
+    data object NutritionInsights : Screen("nutrition_insights")
     data object WaterTracker : Screen("water_tracker")
     data object SleepTracker: Screen("sleep_tracker")
     data object SleepDetail : Screen("sleep_detail")
@@ -27,6 +28,7 @@ sealed class Screen(val route:String){
     data object FastingDetail : Screen("fasting_detail")
     data object HistoryDetail : Screen("history_detail")
     data object MealPlannerDetail : Screen("meal_planner_detail")
+    data object FitnessGoals: Screen("Fitness Goals")
 
     /*    data object "Dashboard Overview", "dummy1"),
     data object"Nutrition Insights", "dummy2"),

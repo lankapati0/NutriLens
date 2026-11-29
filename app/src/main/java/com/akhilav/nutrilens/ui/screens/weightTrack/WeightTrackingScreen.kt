@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingFlat
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -134,8 +136,22 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
                 previousWeight = weightHistory
                     .sortedByDescending { it.recordedAt }
                     .getOrNull(1)?.weightKg,
-                onViewDetails = onNavigateToDetail
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onNavigateToDetail,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Analytics,
+                    contentDescription = null
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text("View Weight Insights")
+            }
         }
 
         // Weight Progress Chart
@@ -592,8 +608,7 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
 @Composable
 private fun WeightHeroCard(
     currentWeight: Double?,
-    previousWeight: Double?,
-    onViewDetails: () -> Unit
+    previousWeight: Double?
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -604,10 +619,7 @@ private fun WeightHeroCard(
     } else null
 
     Card(
-        modifier = Modifier.fillMaxWidth()
-            .clickable{
-                onViewDetails()
-            },
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = BrandDeepTeal

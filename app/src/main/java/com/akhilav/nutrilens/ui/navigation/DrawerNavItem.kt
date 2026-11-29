@@ -15,14 +15,16 @@ val drawerItems = listOf(
     DrawerNavItem("Weight Tracker", Screen.WeightTracker.route),
     DrawerNavItem("Water Tracker", Screen.WaterTracker.route),
     DrawerNavItem("Fasting Tracker", Screen.FastingTracker.route),
+    DrawerNavItem("Fitness Goals", Screen.FitnessGoals.route),
     DrawerNavItem("Reports & Export", Screen.Reports.route),
     DrawerNavItem("Settings", Screen.Settings.route),
-/*    DrawerNavItem("Dashboard Overview", "dummy1"),
-    DrawerNavItem("Nutrition Insights", "dummy2"),
+
+
+
+    /*    DrawerNavItem("Dashboard Overview", "dummy1"),
     DrawerNavItem("Fitness Goals", "dummy3"),
     DrawerNavItem("Health Reports", "dummy4"),
     DrawerNavItem("Daily Challenges", "dummy5"),
-
     DrawerNavItem("Activity History", "dummy7"),
     DrawerNavItem("Wellness Tips", "dummy8"),
     DrawerNavItem("My Achievements", "dummy9"),

@@ -14,15 +14,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.akhilav.nutrilens.ui.component.AppToastHost
+import com.akhilav.nutrilens.ui.screens.FitnessGoals.FitnessGoalsScreen
 import com.akhilav.nutrilens.ui.screens.FoodComparison.FoodComparisonScreen
 import com.akhilav.nutrilens.ui.screens.HealthyAlternatives.HealthyAlternativesScreen
 import com.akhilav.nutrilens.ui.screens.Intelligence.IngredientIntelligenceScreen
+import com.akhilav.nutrilens.ui.screens.fasting.FastingTrackerDetailScreen
 import com.akhilav.nutrilens.ui.screens.fasting.FastingTrackerScreen
 import com.akhilav.nutrilens.ui.screens.favorite.FavoritesScreen
 import com.akhilav.nutrilens.ui.screens.history.ScanHistoryScreen
 import com.akhilav.nutrilens.ui.screens.home.HomeScreen
 import com.akhilav.nutrilens.ui.screens.mealPlanner.MealPlannerScreen
 import com.akhilav.nutrilens.ui.screens.micronutrient.MicronutrientScreen
+import com.akhilav.nutrilens.ui.screens.micronutrient.NutritionInsightsScreen
 import com.akhilav.nutrilens.ui.screens.profile.ProfileScreen
 import com.akhilav.nutrilens.ui.screens.reports.ReportsScreen
 import com.akhilav.nutrilens.ui.screens.scanner.ScannerScreen
@@ -32,6 +35,7 @@ import com.akhilav.nutrilens.ui.screens.sleep_track.SleepTrackScreen
 import com.akhilav.nutrilens.ui.screens.stats.StatsScreen
 import com.akhilav.nutrilens.ui.screens.track_diet.TrackDietScreen
 import com.akhilav.nutrilens.ui.screens.tracker.TrackerScreen
+import com.akhilav.nutrilens.ui.screens.waterTracker.WaterTrackerDetailScreen
 import com.akhilav.nutrilens.ui.screens.waterTracker.WaterTrackerScreen
 import com.akhilav.nutrilens.ui.screens.weightTrack.WeightDetailScreen
 import com.akhilav.nutrilens.ui.screens.weightTrack.WeightTrackingScreen
@@ -99,17 +103,26 @@ fun NutriLensNavGraph(
             composable(Screen.MealPlanner.route) {
                 MealPlannerScreen()
             }
-
-            composable(Screen.MicroNutrients.route) {
-                MicronutrientScreen()
+            composable(Screen.FitnessGoals.route) {
+                FitnessGoalsScreen()
             }
-
+            composable(Screen.MicroNutrients.route) {
+                MicronutrientScreen(
+                    onViewDetail = {navController.navigate(Screen.NutritionInsights.route)}
+                )
+            }
+            composable(Screen.NutritionInsights.route) {
+                NutritionInsightsScreen()
+            }
             composable(Screen.WeightTracker.route) {
                 WeightTrackingScreen(
                     onNavigateToDetail = {
-                        navController.navigate("weight_detail")
+                        navController.navigate(Screen.WeightDetail.route)
                     }
                 )
+            }
+            composable(Screen.WeightDetail.route){
+                WeightDetailScreen()
             }
             composable(Screen.SleepTracker.route) {
                 SleepTrackScreen(
@@ -118,28 +131,31 @@ fun NutriLensNavGraph(
                     }
                 )
             }
-
             composable(Screen.SleepDetail.route) {
                 SleepDetailScreen(
                     onBackClick = {
                         navController.popBackStack()
-
                     }
                 )
             }
-            composable(Screen.WeightDetail.route){
-                WeightDetailScreen()
+            composable(Screen.WaterTracker.route) {
+                WaterTrackerScreen(
+                    onViewDetail = {
+                        navController.navigate(Screen.WaterDetail.route)
+                    }
+                )
+            }
+            composable(Screen.WaterDetail.route) {
+                WaterTrackerDetailScreen()
             }
             composable(Screen.TrackDiet.route) {
                 TrackDietScreen()
             }
-
-            composable(Screen.WaterTracker.route) {
-                WaterTrackerScreen()
-            }
-
             composable(Screen.FastingTracker.route) {
-                FastingTrackerScreen()
+                FastingTrackerScreen(onViewDetail = {navController.navigate(Screen.FastingDetail.route)})
+            }
+            composable(Screen.FastingDetail.route) {
+                FastingTrackerDetailScreen()
             }
 
             composable(Screen.Reports.route) {

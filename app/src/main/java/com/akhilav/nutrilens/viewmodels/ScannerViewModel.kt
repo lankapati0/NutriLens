@@ -44,6 +44,20 @@ class ScannerViewModel @Inject constructor(
             val result = productRepository.getProduct(barcode)
             if(result != null){
                 _product.value = result
+
+                Log.d("MICRO_CHECK", """
+    Product: ${result.productName}
+    Vitamin A: ${result.vitaminA}
+    Vitamin C: ${result.vitaminC}
+    Vitamin D: ${result.vitaminD}
+    Vitamin B12: ${result.vitaminB12}
+    Calcium: ${result.calcium}
+    Iron: ${result.iron}
+    Potassium: ${result.potassium}
+    Magnesium: ${result.magnesium}
+    Zinc: ${result.zinc}
+""".trimIndent())
+
                 try {
                     scanHistoryDao.insertScan(ScanHistoryEntity(
                         barcode = result.barcode,

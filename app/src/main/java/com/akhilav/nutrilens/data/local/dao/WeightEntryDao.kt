@@ -15,6 +15,6 @@ interface WeightEntryDao {
     @Query("""SELECT * FROM weight_entries ORDER BY recordedAt DESC    """)
     fun getAllWeightEntries(): Flow<List<WeightEntryEntity>>
 
-    @Query("""SELECT * FROM weight_entries ORDER BY recordedAt DESC LIMIT 1 """)
+    @Query("""SELECT * FROM weight_entries ORDER BY recordedAt DESC, id DESC LIMIT 1""")
     fun getLatestWeight(): Flow<WeightEntryEntity?>
 }
