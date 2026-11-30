@@ -8,12 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.akhilav.nutrilens.ui.component.AppToastHost
+import com.akhilav.nutrilens.ui.screens.ActivityHistory.ActivityHistoryScreen
+import com.akhilav.nutrilens.ui.screens.DailyChallenges.DailyChallengesScreen
 import com.akhilav.nutrilens.ui.screens.FitnessGoals.FitnessGoalsScreen
 import com.akhilav.nutrilens.ui.screens.FoodComparison.FoodComparisonScreen
 import com.akhilav.nutrilens.ui.screens.HealthyAlternatives.HealthyAlternativesScreen
@@ -106,6 +107,12 @@ fun NutriLensNavGraph(
             }
             composable(Screen.FitnessGoals.route) {
                 FitnessGoalsScreen()
+            }
+            composable(Screen.DailyChallenges.route) {
+                DailyChallengesScreen()
+            }
+            composable(Screen.ActivityHistory.route) {
+                ActivityHistoryScreen()
             }
             composable(Screen.HealthReports.route) {
                 HealthReportScreen()

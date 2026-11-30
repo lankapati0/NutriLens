@@ -129,6 +129,7 @@ fun NutriLensScaffold(
                             Screen.NutritionInsights.route -> "Nutrition Insights"
                             Screen.FitnessGoals.route -> "Fitness Goals"
                             Screen.HealthReports.route -> "Health Reports"
+                            Screen.DailyChallenges.route -> "Daily Challenges"
                             else -> "NutriLens"
                         })
                     },

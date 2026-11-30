@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.akhilav.nutrilens.data.local.dao.ActivityDao
 import com.akhilav.nutrilens.data.local.dao.FastingSessionDao
 import com.akhilav.nutrilens.data.local.dao.FitnessGoalDao
 import com.akhilav.nutrilens.data.local.dao.FoodConsumptionDao
@@ -15,6 +16,7 @@ import com.akhilav.nutrilens.data.local.dao.UserProfileDao
 import com.akhilav.nutrilens.data.local.dao.WaterIntakeDao
 import com.akhilav.nutrilens.data.local.dao.WeightEntryDao
 import com.akhilav.nutrilens.data.local.dao.WeightGoalDao
+import com.akhilav.nutrilens.data.local.entity.ActivityEntity
 import com.akhilav.nutrilens.data.local.entity.FastingSessionEntity
 import com.akhilav.nutrilens.data.local.entity.FitnessGoalEntity
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
@@ -30,8 +32,9 @@ import com.akhilav.nutrilens.data.local.entity.WeightGoalEntity
 @Database(
     entities = [ProductEntity::class, FoodConsumptionEntity::class, ScanHistoryEntity::class, MealPlanEntity::class,
         WaterIntakeEntity::class, UserProfileEntity::class, WeightEntryEntity::class,
-        FastingSessionEntity::class, SleepEntity::class, WeightGoalEntity::class, FitnessGoalEntity::class],
-    version = 20,
+        FastingSessionEntity::class, SleepEntity::class, WeightGoalEntity::class, FitnessGoalEntity::class,
+        ActivityEntity::class],
+    version = 22,
     exportSchema = false
 )
 abstract class NutriLensDatabase : RoomDatabase(){
@@ -46,6 +49,8 @@ abstract class NutriLensDatabase : RoomDatabase(){
     abstract fun sleepDao(): SleepDao
     abstract fun weightGoalDao(): WeightGoalDao
     abstract fun fitnessGoalDao(): FitnessGoalDao
+    abstract fun activityDao(): ActivityDao
+
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -316,6 +321,34 @@ abstract class NutriLensDatabase : RoomDatabase(){
                 )
             }
         }
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE food_consumption ADD COLUMN categories TEXT"
+                )
+            }
+        }
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+            CREATE TABLE IF NOT EXISTS activity_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                activityType TEXT NOT NULL,
+                durationMinutes INTEGER NOT NULL,
+                steps INTEGER NOT NULL,
+                distanceKm REAL NOT NULL,
+                caloriesBurned REAL NOT NULL,
+                date TEXT NOT NULL,
+                notes TEXT,
+                createdAt INTEGER NOT NULL
+            )
+            """.trimIndent()
+                )
+            }
+        }
+
+
 
     }
 }

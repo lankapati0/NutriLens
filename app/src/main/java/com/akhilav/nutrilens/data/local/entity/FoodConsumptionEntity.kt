@@ -9,6 +9,7 @@ data class FoodConsumptionEntity(
     val id:Long = 0,
     val barcode:String? = null,
     val productName:String,
+    val categories: String? = null,
     val quantityGrams: Double,
     val calories: Double?,
     val protein: Double?,

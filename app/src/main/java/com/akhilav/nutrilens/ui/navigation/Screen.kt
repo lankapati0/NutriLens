@@ -28,16 +28,12 @@ sealed class Screen(val route:String){
     data object FastingDetail : Screen("fasting_detail")
     data object HistoryDetail : Screen("history_detail")
     data object MealPlannerDetail : Screen("meal_planner_detail")
-    data object FitnessGoals: Screen("Fitness Goals")
-    data object HealthReports: Screen("Health Reports")
-
+    data object FitnessGoals: Screen("fitness_goals")
+    data object HealthReports: Screen("health_reports")
+    data object DailyChallenges: Screen("daily_challenges")
+    data object ActivityHistory: Screen("activity_history")
     /*    data object "Dashboard Overview", "dummy1"),
-    data object"Nutrition Insights", "dummy2"),
     DrawerNavItem("Fitness Goals", "dummy3"),
-    DrawerNavItem("Health Reports", "dummy4"),
-    DrawerNavItem("Daily Challenges", "dummy5"),
-
-    DrawerNavItem("Activity History", "dummy7"),
     DrawerNavItem("Wellness Tips", "dummy8"),
     DrawerNavItem("My Achievements", "dummy9"),
     DrawerNavItem("App Preferences", "dummy10"),*/

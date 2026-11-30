@@ -71,6 +71,10 @@ class MicronutrientViewModel @Inject constructor(
             SharingStarted.WhileSubscribed(5000),
             emptyList()
         )
-
+    val todayConsumptions = repository.getTodayConsumptions().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
 
 }

@@ -3,6 +3,7 @@ package com.akhilav.nutrilens.di
 import android.content.Context
 import androidx.room.Room
 import androidx.work.impl.Migration_15_16
+import com.akhilav.nutrilens.data.local.dao.ActivityDao
 import com.akhilav.nutrilens.data.local.dao.FastingSessionDao
 import com.akhilav.nutrilens.data.local.dao.FitnessGoalDao
 import com.akhilav.nutrilens.data.local.dao.FoodConsumptionDao
@@ -40,7 +41,8 @@ object DatabaseModule {
                 NutriLensDatabase.MIGRATION_13_14, NutriLensDatabase.MIGRATION_14_15,
                 NutriLensDatabase.MIGRATION_15_16, NutriLensDatabase.MIGRATION_16_17,
                 NutriLensDatabase.MIGRATION_17_18, NutriLensDatabase.MIGRATION_18_19,
-                NutriLensDatabase.MIGRATION_19_20)
+                NutriLensDatabase.MIGRATION_19_20, NutriLensDatabase.MIGRATION_20_21,
+                NutriLensDatabase.MIGRATION_21_22)
             .build()
     }
 
@@ -91,4 +93,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideFitnessGoalDao(database: NutriLensDatabase): FitnessGoalDao = database.fitnessGoalDao()
+
+    @Provides
+    @Singleton
+    fun provideActivityDao(database: NutriLensDatabase): ActivityDao = database.activityDao()
 }

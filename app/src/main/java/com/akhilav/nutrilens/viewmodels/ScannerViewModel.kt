@@ -81,6 +81,7 @@ class ScannerViewModel @Inject constructor(
                     FoodConsumptionEntity(
                         barcode = currentProduct.barcode,
                         productName = currentProduct.productName ?: "Unknown product",
+                        categories = currentProduct.categories,
                         quantityGrams = quantityGrams,
                         calories = currentProduct.energyKcal?.let { it * quantityGrams/100.0 },
                         protein = currentProduct.proteins?.let { it*quantityGrams/100.0 },
