@@ -21,6 +21,7 @@ import com.akhilav.nutrilens.ui.screens.Intelligence.IngredientIntelligenceScree
 import com.akhilav.nutrilens.ui.screens.fasting.FastingTrackerDetailScreen
 import com.akhilav.nutrilens.ui.screens.fasting.FastingTrackerScreen
 import com.akhilav.nutrilens.ui.screens.favorite.FavoritesScreen
+import com.akhilav.nutrilens.ui.screens.healthReport.HealthReportScreen
 import com.akhilav.nutrilens.ui.screens.history.ScanHistoryScreen
 import com.akhilav.nutrilens.ui.screens.home.HomeScreen
 import com.akhilav.nutrilens.ui.screens.mealPlanner.MealPlannerScreen
@@ -105,6 +106,9 @@ fun NutriLensNavGraph(
             }
             composable(Screen.FitnessGoals.route) {
                 FitnessGoalsScreen()
+            }
+            composable(Screen.HealthReports.route) {
+                HealthReportScreen()
             }
             composable(Screen.MicroNutrients.route) {
                 MicronutrientScreen(

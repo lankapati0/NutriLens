@@ -60,5 +60,4 @@ class WeightViewModel @Inject constructor(
             repository.resetWeightGoal()
         }
     }
-
 }

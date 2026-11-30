@@ -29,6 +29,7 @@ sealed class Screen(val route:String){
     data object HistoryDetail : Screen("history_detail")
     data object MealPlannerDetail : Screen("meal_planner_detail")
     data object FitnessGoals: Screen("Fitness Goals")
+    data object HealthReports: Screen("Health Reports")
 
     /*    data object "Dashboard Overview", "dummy1"),
     data object"Nutrition Insights", "dummy2"),

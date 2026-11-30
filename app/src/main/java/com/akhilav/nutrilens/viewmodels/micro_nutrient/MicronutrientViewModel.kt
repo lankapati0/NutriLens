@@ -15,7 +15,10 @@ import java.time.ZoneId
 import javax.inject.Inject
 data class DailyNutritionTrend(
     val date: LocalDate,
-    val calories: Double
+    val calories: Double,
+    val protein: Double,
+    val carbohydrates: Double,
+    val fat: Double
 )
 @HiltViewModel
 class MicronutrientViewModel @Inject constructor(
@@ -55,7 +58,10 @@ class MicronutrientViewModel @Inject constructor(
                         date = date,
                         calories = entries.sumOf {
                             it.calories ?: 0.0
-                        }
+                        },
+                        protein = entries.sumOf { it.protein ?: 0.0 },
+                        carbohydrates = entries.sumOf { it.carbohydrates ?: 0.0 },
+                        fat = entries.sumOf { it.fat ?: 0.0 }
                     )
                 }
                 .sortedBy { it.date }

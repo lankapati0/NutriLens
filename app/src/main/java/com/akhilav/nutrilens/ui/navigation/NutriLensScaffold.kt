@@ -59,7 +59,8 @@ fun NutriLensScaffold(
         Screen.FastingDetail.route,
         Screen.HistoryDetail.route,
         Screen.MealPlannerDetail.route,
-        Screen.NutritionInsights.route
+        Screen.NutritionInsights.route,
+        Screen.HealthReports.route,
     )
 
     val isDetailScreen = currentRoute in detailRoutes
@@ -127,6 +128,7 @@ fun NutriLensScaffold(
                             Screen.FastingDetail.route -> "Fasting Insights"
                             Screen.NutritionInsights.route -> "Nutrition Insights"
                             Screen.FitnessGoals.route -> "Fitness Goals"
+                            Screen.HealthReports.route -> "Health Reports"
                             else -> "NutriLens"
                         })
                     },
