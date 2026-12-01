@@ -92,6 +92,8 @@ fun ProfileScreen(
     val isProfileLoaded by profileViewModel.isProfileLoaded.collectAsStateWithLifecycle()
     val settingViewModel: SettingsViewModel = hiltViewModel()
     val context = LocalContext.current
+    val heightUnit by settingViewModel.heightUnit.collectAsStateWithLifecycle()
+    val weightUnit by settingViewModel.weightUnit.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
 
     val pickerTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -161,7 +163,7 @@ fun ProfileScreen(
     var heightInput by remember { mutableStateOf("") }
     var heightInchesInput by remember { mutableStateOf("") }
     var weightInput by remember { mutableStateOf("") }
-    var measurementSystem by remember { mutableStateOf("Metric") }
+
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
 
     var selectedHeightCm by remember { mutableIntStateOf(170) }
@@ -171,14 +173,6 @@ fun ProfileScreen(
 
     var bmrGender by remember { mutableStateOf("") }
     var activityLevel by remember { mutableStateOf("") }
-
-    val hasValidHeight = if (measurementSystem == "Metric") {
-        (heightInput.toDoubleOrNull() ?: 0.0) > 0
-    } else {
-        val feet = heightInput.toDoubleOrNull() ?: 0.0
-        val inches = heightInchesInput.toDoubleOrNull() ?: 0.0
-        (feet * 12 + inches) > 0
-    }
 
     val completedProfileItems = listOf(
         selectedImageUri != null || !profile?.profileImageUrl.isNullOrBlank(),
@@ -206,16 +200,10 @@ fun ProfileScreen(
             }
         }
     }
-
-    LaunchedEffect(profile) {
-        displayName = profile?.displayName ?: ""
-        dateOfBirth = profile?.dateOfBirth ?: ""
-        measurementSystem = profile?.measurementSystem ?: "Metric"
-        bmrGender = profile?.bmrSex ?: ""
-        activityLevel = profile?.activityLevel ?: ""
+    LaunchedEffect(profile, heightUnit, weightUnit) {
 
         heightInput = profile?.heightCm?.let {
-            if (measurementSystem == "Metric") {
+            if (heightUnit == "cm") {
                 it.toString()
             } else {
                 val totalInches = it / 2.54
@@ -224,7 +212,7 @@ fun ProfileScreen(
         } ?: ""
 
         heightInchesInput = profile?.heightCm?.let {
-            if (measurementSystem == "Imperial") {
+            if (heightUnit == "ft") {
                 val totalInches = it / 2.54
                 (totalInches % 12).toInt().toString()
             } else {
@@ -233,7 +221,7 @@ fun ProfileScreen(
         } ?: ""
 
         weightInput = profile?.weightKg?.let {
-            if (measurementSystem == "Metric") {
+            if (weightUnit == "kg") {
                 it.toString()
             } else {
                 (it * 2.20462).toString()
@@ -550,7 +538,6 @@ fun ProfileScreen(
         }
 
         // Measurement Units
-
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -561,32 +548,22 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.titleLarge
                 )
 
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    SegmentedButton(
-                        selected = measurementSystem == "Metric",
-                        onClick = { measurementSystem = "Metric" },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) {
-                        Text("Metric")
-                    }
+                Text(
+                    text = "Units are managed in Settings → Appearance & Units.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-                    SegmentedButton(
-                        selected = measurementSystem == "Imperial",
-                        onClick = { measurementSystem = "Imperial" },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) {
-                        Text("Imperial")
-                    }
-                }
+                HorizontalDivider()
 
+                // Height
                 Text(
                     "Height",
                     style = MaterialTheme.typography.titleMedium
                 )
 
-                if (measurementSystem == "Metric") {
+                if (heightUnit == "cm") {
+
                     OutlinedTextField(
                         value = heightInput,
                         onValueChange = {},
@@ -609,7 +586,9 @@ fun ProfileScreen(
                             },
                         singleLine = true
                     )
+
                 } else {
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -665,6 +644,9 @@ fun ProfileScreen(
                     }
                 }
 
+                HorizontalDivider()
+
+                // Weight
                 Text(
                     "Weight",
                     style = MaterialTheme.typography.titleMedium
@@ -676,7 +658,7 @@ fun ProfileScreen(
                     readOnly = true,
                     label = {
                         Text(
-                            if (measurementSystem == "Metric") {
+                            if (weightUnit == "kg") {
                                 "Weight (kg)"
                             } else {
                                 "Weight (lb)"
@@ -837,7 +819,7 @@ fun ProfileScreen(
                     }
                 }
 
-                val heightCm = if (measurementSystem == "Metric") {
+                val heightCm = if (heightUnit == "cm") {
                     heightInput.toDoubleOrNull()
                 } else {
                     val feet = heightInput.toDoubleOrNull()
@@ -851,7 +833,7 @@ fun ProfileScreen(
                 }
 
                 val weightKg = weightInput.toDoubleOrNull()?.let {
-                    if (measurementSystem == "Metric") {
+                    if (weightUnit == "kg") {
                         it
                     } else {
                         it / 2.20462
@@ -882,7 +864,7 @@ fun ProfileScreen(
                         weightKg = weightKg,
                         profileImageUrl = selectedImageUri?.toString()
                             ?: profile?.profileImageUrl,
-                        measurementSystem = measurementSystem,
+                        measurementSystem = if (heightUnit == "cm" && weightUnit == "kg") "Metric" else "Imperial",
                         bmrSex = bmrGender.ifBlank { null },
                         activityLevel = activityLevel.ifBlank { null }
                     )
@@ -961,7 +943,7 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                if (measurementSystem == "Metric") {
+                if (heightUnit == "cm") {
                     WheelNumberPicker(
                         value = selectedHeightCm,
                         range = 50..250,
@@ -1000,7 +982,7 @@ fun ProfileScreen(
 
                 Button(
                     onClick = {
-                        if (measurementSystem == "Metric") {
+                        if (heightUnit == "cm") {
                             heightInput = selectedHeightCm.toString()
                         } else {
                             heightInput = selectedHeightFeet.toString()
@@ -1048,7 +1030,7 @@ fun ProfileScreen(
                 ) {
                     WheelNumberPicker(
                         value = selectedWeight,
-                        range = if (measurementSystem == "Metric") {
+                        range = if (weightUnit == "kg") {
                             10..500
                         } else {
                             22..1102
@@ -1057,7 +1039,7 @@ fun ProfileScreen(
                     )
 
                     Text(
-                        if (measurementSystem == "Metric") "kg" else "lb",
+                        if (weightUnit == "kg") "kg" else "lb",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )

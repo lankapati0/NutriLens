@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.akhilav.nutrilens.ui.navigation.DrawerNavItem
 import com.akhilav.nutrilens.ui.navigation.NutriLensNavGraph
 import com.akhilav.nutrilens.ui.navigation.Screen
 import com.akhilav.nutrilens.ui.navigation.bottomNavItems
@@ -130,6 +131,12 @@ fun NutriLensScaffold(
                             Screen.FitnessGoals.route -> "Fitness Goals"
                             Screen.HealthReports.route -> "Health Reports"
                             Screen.DailyChallenges.route -> "Daily Challenges"
+                            Screen.MyAchievements.route -> "My Achievements"
+                            Screen.DietaryPreferences.route -> "Dietary Preferences"
+                            Screen.NutritionGoals.route -> "Nutrition Goals"
+                            Screen.Profile.route -> "My Profile"
+                            Screen.ReminderSettings.route -> "Notifications & Reminders"
+                            Screen.AppearanceSettings.route -> "Appearance & Units"
                             else -> "NutriLens"
                         })
                     },
@@ -171,7 +178,8 @@ fun NutriLensScaffold(
                                     popUpTo(Screen.Home.route) {
                                         inclusive = false
                                     }
-                                    launchSingleTop = true                                }
+                                    launchSingleTop = true
+                                }
                             },
                             icon = {
                                 Icon(

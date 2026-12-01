@@ -1,10 +1,19 @@
 package com.akhilav.nutrilens.utils
 import android.util.Log
+import com.akhilav.nutrilens.data.local.datastore.NutritionPreferences
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
 
-
+@AndroidEntryPoint
 class NutriLensFirebaseMessagingService: FirebaseMessagingService() {
+
+    @Inject
+    lateinit var nutritionPreferences: NutritionPreferences
+
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         Log.d("FCM_TOKEN", "New FCM token received")
@@ -23,6 +32,16 @@ class NutriLensFirebaseMessagingService: FirebaseMessagingService() {
             ?: "You have a new notification"
 
         Log.v("FCM_TOKEN","${title},${body}")
-        NotificationHelper.showNotification(context=this,title,body)
+        val notificationsEnabled = runBlocking {
+            nutritionPreferences.notificationsEnabled.first()
+        }
+
+        if (notificationsEnabled) {
+            NotificationHelper.showNotification(
+                context = this,
+                title = title,
+                message = body
+            )
+        }
     }
 }

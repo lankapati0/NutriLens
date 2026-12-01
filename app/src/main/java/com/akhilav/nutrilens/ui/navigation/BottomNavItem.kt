@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
 data class BottomNavItem(
@@ -36,8 +37,8 @@ val bottomNavItems = listOf(
         icon = Icons.Default.Analytics
     ),
     BottomNavItem(
-        title = "Profile",
-        route = Screen.Profile.route,
-        icon = Icons.Default.PersonPin
+        title = "Settings",
+        route = Screen.Settings.route,
+        icon = Icons.Default.Settings
     )
 )

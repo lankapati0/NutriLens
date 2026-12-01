@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.material3)
+    implementation(libs.ui)
     ksp(libs.hilt.compiler)
 
 // Navigation
@@ -105,6 +106,7 @@ dependencies {
 
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-auth")
 // Compose icons
     implementation(libs.androidx.compose.icons.extended)
 

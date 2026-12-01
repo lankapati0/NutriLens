@@ -80,7 +80,19 @@ class SettingsViewModel @Inject constructor(
     val waterRemindersEnabled = nutritionPreferences.waterRemindersEnabled.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), false
     )
+    val heightUnit = nutritionPreferences.heightUnit
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            "cm"
+        )
 
+    val weightUnit = nutritionPreferences.weightUnit
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            "kg"
+        )
     val waterReminderHour =
         nutritionPreferences.waterReminderHour.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), 10)
@@ -104,7 +116,17 @@ class SettingsViewModel @Inject constructor(
     val dairyFreeEnabled = nutritionPreferences.dairyFreeEnabled.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000),false
     )
+    val eggetarianEnabled = nutritionPreferences.eggetarianEnabled.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        false
+    )
 
+    val nonVegRestrictedDays = nutritionPreferences.nonVegRestrictedDays.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptySet()
+    )
     fun saveCalorieTarget(value: Double) {
         viewModelScope.launch {
             nutritionPreferences.saveDailyCalorieTarget(value)
@@ -213,7 +235,17 @@ class SettingsViewModel @Inject constructor(
             nutritionPreferences.saveVeganEnabled(enabled)
         }
     }
+    fun saveEggetarianEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            nutritionPreferences.saveEggetarianEnabled(enabled)
+        }
+    }
 
+    fun saveNonVegRestrictedDays(days: Set<String>) {
+        viewModelScope.launch {
+            nutritionPreferences.saveNonVegRestrictedDays(days)
+        }
+    }
     fun saveVegetarianEnabled(enabled: Boolean){
         viewModelScope.launch {
             nutritionPreferences.saveVegetarianEnabled(enabled)
@@ -229,6 +261,18 @@ class SettingsViewModel @Inject constructor(
     fun saveDairyFreeEnabled(enabled: Boolean){
         viewModelScope.launch {
             nutritionPreferences.saveDairyFreeEnabled(enabled)
+        }
+    }
+
+    fun saveHeightUnit(unit: String) {
+        viewModelScope.launch {
+            nutritionPreferences.saveHeightUnit(unit)
+        }
+    }
+
+    fun saveWeightUnit(unit: String) {
+        viewModelScope.launch {
+            nutritionPreferences.saveWeightUnit(unit)
         }
     }
 

@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -30,15 +32,18 @@ class NutritionPreferences @Inject constructor(
         val MEAL_REMINDER_HOUR = intPreferencesKey("meal_reminder_hour")
         val MEAL_REMINDER_MINUTE = intPreferencesKey("meal_reminder_minute")
         val WATER_REMINDERS_ENABLED = booleanPreferencesKey("water_reminders_enabled")
-
         val WATER_REMINDER_HOUR = intPreferencesKey("water_reminder_hour")
-
         val WATER_REMINDER_MINUTE = intPreferencesKey("water_reminder_minute")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val VEGAN_ENABLED = booleanPreferencesKey("vegan_enabled")
         val VEGETARIAN_ENABLED = booleanPreferencesKey("vegetarian_enabled")
         val GLUTEN_FREE_ENABLED = booleanPreferencesKey("gluten_free_enabled")
         val DAIRY_FREE_ENABLED = booleanPreferencesKey("dairy_free_enabled")
+        val EGGETARIAN_ENABLED = booleanPreferencesKey("eggetarian_enabled")
+        val NON_VEG_RESTRICTED_DAYS = stringSetPreferencesKey("non_veg_restricted_days")
+
+        val HEIGHT_UNIT = stringPreferencesKey("height_unit")
+        val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
     }
 
     val dailyCalorieTarget: Flow<Double> = context.nutritionDataStore.data.map { preferences ->
@@ -107,7 +112,10 @@ class NutritionPreferences @Inject constructor(
         context.nutritionDataStore.data.map { preferences ->
             preferences[VEGETARIAN_ENABLED] ?: true
     }
-
+    val nonVegRestrictedDays: Flow<Set<String>> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[NON_VEG_RESTRICTED_DAYS] ?: emptySet()
+    }
     val glutenFreeEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
             preferences[GLUTEN_FREE_ENABLED] ?: true
@@ -117,7 +125,19 @@ class NutritionPreferences @Inject constructor(
         context.nutritionDataStore.data.map { preferences ->
             preferences[DAIRY_FREE_ENABLED] ?: true
     }
+    val eggetarianEnabled: Flow<Boolean> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[EGGETARIAN_ENABLED] ?: true
+    }
+    val heightUnit: Flow<String> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[HEIGHT_UNIT] ?: "cm"
+        }
 
+    val weightUnit: Flow<String> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[WEIGHT_UNIT] ?: "kg"
+    }
 
     suspend fun saveDailyCalorieTarget(target: Double){
         context.nutritionDataStore.edit { preferences ->
@@ -204,4 +224,26 @@ class NutritionPreferences @Inject constructor(
         }
     }
 
+    suspend fun saveEggetarianEnabled(enabled: Boolean){
+        context.nutritionDataStore.edit { preferences ->
+            preferences[EGGETARIAN_ENABLED] = enabled
+        }
+    }
+    suspend fun saveNonVegRestrictedDays(days: Set<String>) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[NON_VEG_RESTRICTED_DAYS] = days
+        }
+    }
+
+    suspend fun saveHeightUnit(unit: String) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[HEIGHT_UNIT] = unit
+        }
+    }
+
+    suspend fun saveWeightUnit(unit: String) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[WEIGHT_UNIT] = unit
+        }
+    }
 }

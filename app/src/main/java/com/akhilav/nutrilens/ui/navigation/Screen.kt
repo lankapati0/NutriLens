@@ -1,6 +1,7 @@
 package com.akhilav.nutrilens.ui.navigation
 
 sealed class Screen(val route:String){
+    data object Auth : Screen("auth")
     data object Home : Screen("home")
     data object Scanner : Screen("scanner")
     data object Tracker : Screen("tracker")
@@ -32,9 +33,13 @@ sealed class Screen(val route:String){
     data object HealthReports: Screen("health_reports")
     data object DailyChallenges: Screen("daily_challenges")
     data object ActivityHistory: Screen("activity_history")
-    /*    data object "Dashboard Overview", "dummy1"),
-    DrawerNavItem("Fitness Goals", "dummy3"),
-    DrawerNavItem("Wellness Tips", "dummy8"),
-    DrawerNavItem("My Achievements", "dummy9"),
-    DrawerNavItem("App Preferences", "dummy10"),*/
+    data object WellnessTips: Screen("wellness_tips")
+    data object MyAchievements:Screen("my_achievements")
+    data object NutritionGoals : Screen("nutrition_goals")
+    data object DietaryPreferences : Screen("dietary_preferences")
+    data object ReminderSettings : Screen("reminder_settings")
+    data object AppearanceSettings : Screen("appearance_settings")
+    data object About : Screen("about")
+    /*    data object "Dashboard Overview", "dummy1"),*/
+
 }

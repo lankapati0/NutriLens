@@ -1,4 +1,4 @@
-# 🥗 NutriScan
+# 🥗 NutriLens
 
 An offline-first, multi-module Android application built with **Jetpack Compose** and **Clean Architecture** that scans food product barcodes in real time to analyze nutritional macros, Nutri-Score grades, ingredients, and allergen warnings using the open-source **Open Food Facts API**.
 
@@ -27,10 +27,10 @@ An offline-first, multi-module Android application built with **Jetpack Compose*
 
 ## 🏗️ Architecture & Modularization
 
-NutriScan follows **Google's recommended App Architecture** combined with **Clean Architecture** principles and strict feature-based modularization to optimize build times and enforce separation of concerns:
+NutriLens follows **Google's recommended App Architecture** combined with **Clean Architecture** principles and strict feature-based modularization to optimize build times and enforce separation of concerns:
 
 ```text
-NutriScan/
+NutriLens/
 ├── app/                     # App entry point, Hilt root, Jetpack Navigation graph, Theme
 ├── core/
 │   ├── network/             # Retrofit, OkHttp (UserAgentInterceptor), Kotlinx Serialization
@@ -61,7 +61,7 @@ Camera & Vision	CameraX (camera-core, camera-camera2, camera-lifecycle, camera-v
 Testing & CI	JUnit 4, MockK, Turbine (Flow testing), OkHttp MockWebServer, GitHub Actions
 
 🌐 Open API Integration
-NutriScan consumes the free, open-source Open Food Facts API v2 (no API key required):
+NutriLens consumes the free, open-source Open Food Facts API v2 (no API key required):
 
 Barcode Lookup: GET https://world.openfoodfacts.org/api/v2/product/{barcode}.json
 
@@ -78,7 +78,7 @@ Android SDK 34+ (Min SDK 26)
 Physical Android device (recommended for live CameraX barcode scanning)
 
 Installation
-Clone the repository: git clone https://github.com/<your-username>/NutriScan.git
+Clone the repository: git clone https://github.com/<your-username>/NutriLens.git
 
 Open the project in Android Studio and let Gradle sync all modules.
 

@@ -9,6 +9,7 @@ val drawerItems = listOf(
     DrawerNavItem("Healthy Alternatives", Screen.Alternatives.route),
     DrawerNavItem("Ingredient Intelligence", Screen.Ingredients.route),
     DrawerNavItem("Meal Planner", Screen.MealPlanner.route),
+    DrawerNavItem("My Achievements", Screen.MyAchievements.route),
     DrawerNavItem("Track Diet", Screen.TrackDiet.route),
     DrawerNavItem("Fitness Goals", Screen.FitnessGoals.route),
     DrawerNavItem("Daily Challenges", Screen.DailyChallenges.route),
@@ -19,14 +20,13 @@ val drawerItems = listOf(
     DrawerNavItem("Water Tracker", Screen.WaterTracker.route),
     DrawerNavItem("Fasting Tracker", Screen.FastingTracker.route),
     DrawerNavItem("Health Reports", Screen.HealthReports.route),
+    DrawerNavItem("Wellness Tips", Screen.WellnessTips.route),
     DrawerNavItem("Reports & Export", Screen.Reports.route),
-    DrawerNavItem("Settings", Screen.Settings.route),
 
 
 
     /*    DrawerNavItem("Dashboard Overview", "dummy1"),
 
-    DrawerNavItem("Activity History", "dummy7"),
     DrawerNavItem("Wellness Tips", "dummy8"),
     DrawerNavItem("My Achievements", "dummy9"),
     DrawerNavItem("App Preferences", "dummy10"),*/

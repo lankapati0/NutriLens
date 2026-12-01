@@ -14,11 +14,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.akhilav.nutrilens.ui.component.AppToastHost
 import com.akhilav.nutrilens.ui.screens.ActivityHistory.ActivityHistoryScreen
+import com.akhilav.nutrilens.ui.screens.Auth.AuthScreen
 import com.akhilav.nutrilens.ui.screens.DailyChallenges.DailyChallengesScreen
 import com.akhilav.nutrilens.ui.screens.FitnessGoals.FitnessGoalsScreen
 import com.akhilav.nutrilens.ui.screens.FoodComparison.FoodComparisonScreen
 import com.akhilav.nutrilens.ui.screens.HealthyAlternatives.HealthyAlternativesScreen
 import com.akhilav.nutrilens.ui.screens.Intelligence.IngredientIntelligenceScreen
+import com.akhilav.nutrilens.ui.screens.MyAchievements.MyAchievementsScreen
+import com.akhilav.nutrilens.ui.screens.WellnessTips.WellnessTipsScreen
 import com.akhilav.nutrilens.ui.screens.fasting.FastingTrackerDetailScreen
 import com.akhilav.nutrilens.ui.screens.fasting.FastingTrackerScreen
 import com.akhilav.nutrilens.ui.screens.favorite.FavoritesScreen
@@ -31,6 +34,11 @@ import com.akhilav.nutrilens.ui.screens.micronutrient.NutritionInsightsScreen
 import com.akhilav.nutrilens.ui.screens.profile.ProfileScreen
 import com.akhilav.nutrilens.ui.screens.reports.ReportsScreen
 import com.akhilav.nutrilens.ui.screens.scanner.ScannerScreen
+import com.akhilav.nutrilens.ui.screens.settings.AppearanceSettingsScreen
+import com.akhilav.nutrilens.ui.screens.settings.DietaryPreferencesScreen
+import com.akhilav.nutrilens.ui.screens.settings.NutritionGoalsScreen
+import com.akhilav.nutrilens.ui.screens.settings.ReminderSettingsScreen
+import com.akhilav.nutrilens.ui.screens.settings.SettingsHomeScreen
 import com.akhilav.nutrilens.ui.screens.settings.SettingsScreen
 import com.akhilav.nutrilens.ui.screens.sleep_track.SleepDetailScreen
 import com.akhilav.nutrilens.ui.screens.sleep_track.SleepTrackScreen
@@ -41,6 +49,7 @@ import com.akhilav.nutrilens.ui.screens.waterTracker.WaterTrackerDetailScreen
 import com.akhilav.nutrilens.ui.screens.waterTracker.WaterTrackerScreen
 import com.akhilav.nutrilens.ui.screens.weightTrack.WeightDetailScreen
 import com.akhilav.nutrilens.ui.screens.weightTrack.WeightTrackingScreen
+import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun NutriLensNavGraph(
@@ -53,7 +62,8 @@ fun NutriLensNavGraph(
     AppToastHost(navigationKey = currentRoute.orEmpty()) {
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
+            startDestination = if(FirebaseAuth.getInstance().currentUser != null
+                ) Screen.Home.route else Screen.Auth.route,
             modifier = modifier
         ) {
             composable(Screen.Home.route) {
@@ -65,7 +75,9 @@ fun NutriLensNavGraph(
                     }
                 )
             }
-
+            composable(Screen.Auth.route) {
+                AuthScreen()
+            }
             composable(Screen.Scanner.route) {
                 ScannerScreen()
             }
@@ -113,6 +125,12 @@ fun NutriLensNavGraph(
             }
             composable(Screen.ActivityHistory.route) {
                 ActivityHistoryScreen()
+            }
+            composable(Screen.WellnessTips.route) {
+                WellnessTipsScreen()
+            }
+            composable(Screen.MyAchievements.route){
+                MyAchievementsScreen()
             }
             composable(Screen.HealthReports.route) {
                 HealthReportScreen()
@@ -173,9 +191,56 @@ fun NutriLensNavGraph(
                 ReportsScreen()
             }
 
-            composable(Screen.Settings.route) {
+            /*composable(Screen.Settings.route) {
                 SettingsScreen(onThemeChange = onThemeChange, selectedTheme = selectedTheme)
+            }*/
+
+            composable(Screen.Settings.route) {
+                SettingsHomeScreen(
+                    onMyProfileClick = {
+                        navController.navigate(Screen.Profile.route)
+                    },
+                    onNutritionGoalsClick = {
+                        navController.navigate(Screen.NutritionGoals.route)
+                    },
+                    onDietaryPreferencesClick = {
+                        navController.navigate(Screen.DietaryPreferences.route)
+                    },
+                    onRemindersClick = {
+                        navController.navigate(Screen.ReminderSettings.route)
+                    },
+                    onAppearanceClick = {
+                        navController.navigate(Screen.AppearanceSettings.route)
+                    },
+                    onAboutClick = {
+                        navController.navigate(Screen.About.route)
+                    }
+                )
             }
+
+            composable(Screen.NutritionGoals.route) {
+                NutritionGoalsScreen()
+            }
+
+            composable(Screen.DietaryPreferences.route) {
+                DietaryPreferencesScreen()
+            }
+
+            composable(Screen.ReminderSettings.route) {
+                ReminderSettingsScreen()
+            }
+
+            composable(Screen.AppearanceSettings.route) {
+                AppearanceSettingsScreen (
+                    onThemeChange = onThemeChange,
+                    selectedTheme = selectedTheme
+                )
+            }
+
+            composable(Screen.About.route) {
+                // About screen
+            }
+
 
         }
     }

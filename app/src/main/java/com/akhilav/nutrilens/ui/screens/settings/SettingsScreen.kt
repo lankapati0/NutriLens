@@ -56,7 +56,6 @@ import com.akhilav.nutrilens.ui.component.GlassCard
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
-
 @Composable
 fun SettingsScreen(
     onThemeChange: (String) -> Unit,
