@@ -175,4 +175,10 @@ class ReportExportManager @Inject constructor(
         return file
     }
 
+    fun clearExportedReports(){
+        val reportDirectory = File(context.cacheDir,"reports")
+        if(reportDirectory.exists()){
+            reportDirectory.deleteRecursively()
+        }
+    }
 }
