@@ -3,7 +3,7 @@ package com.akhilav.nutrilens.viewmodels.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.local.entity.ScanHistoryEntity
-import com.akhilav.nutrilens.data.repository.ScanHistoryRepository
+import com.akhilav.nutrilens.data.repository.local.ScanHistoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

@@ -12,8 +12,9 @@ data class FitnessGoalEntity(
     val goalType: String,
     val targetValue: Double,
     val currentValue: Double = 0.0,
+    val startingWeightKg: Double = 0.0,
     val unit: String,
     val startDate: Long,
     val targetDate: Long,
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
 )

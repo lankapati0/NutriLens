@@ -152,13 +152,6 @@ fun ReportsScreen(viewModel: ReportsViewModel = hiltViewModel()) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            text = "Nutrition Reports",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
 
         // Today's Report
         Text(

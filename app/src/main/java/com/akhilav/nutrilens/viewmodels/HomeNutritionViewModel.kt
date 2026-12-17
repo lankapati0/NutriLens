@@ -3,16 +3,14 @@ package com.akhilav.nutrilens.viewmodels
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.akhilav.nutrilens.data.local.dao.DailyMicronutritionSummary
 import com.akhilav.nutrilens.data.local.dao.DailyNutritionSummary
 import com.akhilav.nutrilens.data.local.datastore.NutritionPreferences
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
-import com.akhilav.nutrilens.data.repository.FoodConsumptionRepository
+import com.akhilav.nutrilens.data.repository.local.FoodConsumptionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -82,7 +80,6 @@ class HomeNutritionViewModel @Inject constructor(
 
     val nutritionSummary: StateFlow<DailyNutritionSummary?> = repository.getTodayNutritionSummary()
         .onEach { summary ->
-            Log.d("NutriLensFlow", "Nutrition summary: $summary")
 
         }
         .stateIn(
@@ -110,4 +107,10 @@ class HomeNutritionViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val micronutritionSummary: StateFlow<DailyMicronutritionSummary?> =
+        repository.getTodayMicronutrientSummary().stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
 }

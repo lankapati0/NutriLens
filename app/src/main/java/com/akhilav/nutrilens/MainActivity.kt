@@ -9,11 +9,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.akhilav.nutrilens.ui.component.AppToastHost
 import com.akhilav.nutrilens.ui.navigation.NutriLensApp
 import com.akhilav.nutrilens.ui.screens.SplashScreen
 import com.akhilav.nutrilens.ui.theme.NutriLensTheme
@@ -27,10 +32,13 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()){
                 isGranted ->
-
         }
-
+    private var isStartupReady = false
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        Log.d("STARTUP_DEBUG", "MainActivity onCreate started")
+        splashScreen.setKeepOnScreenCondition { !isStartupReady }
+
         super.onCreate(savedInstanceState)
         FirebaseMessaging.getInstance().token.addOnSuccessListener { task ->
                 Log.d("FCM_TOKEN", task)
@@ -40,6 +48,7 @@ class MainActivity : ComponentActivity() {
         }
         val themePreference = ThemePreferences(this)
         setContent {
+            Log.d("STARTUP_DEBUG", "MainActivity setContent entered")
             var selectedTheme by remember { mutableStateOf(themePreference.getTheme()) }
             NutriLensTheme(
                 darkTheme = when(selectedTheme){
@@ -48,20 +57,19 @@ class MainActivity : ComponentActivity() {
                     else -> isSystemInDarkTheme()
                 }, dynamicColor = false
             ){
-                var showSplash by remember { mutableStateOf(true) }
-                if(showSplash){
-                    SplashScreen(onFinished = {
-                        showSplash=false
-                    })
-                } else {
-                    NutriLensApp(
-                        selectedTheme = selectedTheme,
-                        onThemeChange = {theme ->
-                            selectedTheme = theme
-                            themePreference.saveTheme(theme)
-                        }
-                    )
-                }
+                    AppToastHost(navigationKey = "nutrilens") {
+                        NutriLensApp(
+                            selectedTheme = selectedTheme,
+                            onThemeChange = { theme ->
+                                selectedTheme = theme
+                                themePreference.saveTheme(theme)
+                            },
+                            onStartupReady = {
+                                Log.d("STARTUP_DEBUG", "Startup ready callback called")
+                                isStartupReady = true
+                            }
+                        )
+                    }
             }
         }
 

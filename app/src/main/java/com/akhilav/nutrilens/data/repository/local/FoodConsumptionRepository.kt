@@ -1,9 +1,10 @@
-package com.akhilav.nutrilens.data.repository
+package com.akhilav.nutrilens.data.repository.local
 
 import com.akhilav.nutrilens.data.local.dao.DailyMicronutritionSummary
 import com.akhilav.nutrilens.data.local.dao.DailyNutritionSummary
 import com.akhilav.nutrilens.data.local.dao.FoodConsumptionDao
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
+import com.akhilav.nutrilens.utils.healthConnect.HealthConnectManager
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.ZoneId
@@ -12,10 +13,31 @@ import javax.inject.Singleton
 
 @Singleton
 class FoodConsumptionRepository @Inject constructor(
-    private val foodConsumptionDao: FoodConsumptionDao
+    private val foodConsumptionDao: FoodConsumptionDao,
+    private val healthConnectManager: HealthConnectManager
 ){
-    suspend fun addConsumption(consumption: FoodConsumptionEntity){
-        foodConsumptionDao.insertConsumption(consumption)
+    suspend fun addConsumption(consumption: FoodConsumptionEntity): Long{
+        return foodConsumptionDao.insertConsumption(consumption)
+    }
+
+    suspend fun getPendingHealthConnectUploads(): List<FoodConsumptionEntity>{
+        return foodConsumptionDao.getPendingHealthConnectUploads()
+    }
+    suspend fun markFoodAsSynced(id:Long, recordId: String){
+        foodConsumptionDao.markFoodAsSynced(id,recordId)
+    }
+    suspend fun markFoodSyncFailed(id:Long){
+        foodConsumptionDao.markFoodSyncFailed(id)
+    }
+
+    suspend fun markFoodDeletionPending(id:Long){
+        foodConsumptionDao.markFoodDeletePending(id)
+    }
+    suspend fun getPendingHealthConnectDeletion(): List<FoodConsumptionEntity> {
+        return  foodConsumptionDao.getPendingHealthConnectDeletions()
+    }
+    suspend fun permanentlyDeleteConsumption(id:Long){
+        foodConsumptionDao.permanentlyDeleteConsumption(id)
     }
 
     fun getTodayNutritionSummary(): Flow<DailyNutritionSummary> {
@@ -78,6 +100,34 @@ class FoodConsumptionRepository @Inject constructor(
 
     fun getFoodConsumptionByMeal(startTime: Long, endTime:Long,mealType:String): Flow<List<FoodConsumptionEntity>>{
         return foodConsumptionDao.getConsumptionsByMeal(startTime,endTime,mealType)
+    }
+
+    suspend fun deleteFoodConsumption(id: Long){
+        val food = foodConsumptionDao.getConsumptionsById(id) ?: return
+        val recordId = food.healthConnectRecordId
+        // No Health Connect record exists: delete locally.
+        if(recordId.isNullOrBlank()){
+            foodConsumptionDao.permanentlyDeleteConsumption(id)
+            return
+        }
+        // Mark pending before attempting remote deletion.
+        foodConsumptionDao.markFoodDeletePending(id)
+
+        val deleted = healthConnectManager.deleteNutritionRecord(recordId)
+        if(deleted){
+            foodConsumptionDao.permanentlyDeleteConsumption(id)
+        }
+    }
+
+    suspend fun retryPendingHealthConnectDeletions(){
+        val pendingFoods = foodConsumptionDao.getPendingHealthConnectDeletions()
+        pendingFoods.forEach { food ->
+            val recordId = food.healthConnectRecordId ?: return@forEach
+            val deleted = healthConnectManager.deleteNutritionRecord(recordId)
+            if(deleted){
+                foodConsumptionDao.permanentlyDeleteConsumption(food.id)
+            }
+        }
     }
 
 }

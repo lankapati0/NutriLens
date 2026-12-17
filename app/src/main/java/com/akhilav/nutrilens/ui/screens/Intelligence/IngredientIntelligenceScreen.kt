@@ -44,13 +44,6 @@ fun IngredientIntelligenceScreen(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            text = "Ingredient Intelligence",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = "Understand what's inside your food.",

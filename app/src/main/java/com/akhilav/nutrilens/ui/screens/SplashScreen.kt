@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-fun SplashScreen(onFinished:()-> Unit){
+fun SplashScreen(){
     val transition = rememberInfiniteTransition(label = "splash")
 
     val scale by transition.animateFloat(
@@ -47,10 +47,6 @@ fun SplashScreen(onFinished:()-> Unit){
         label = "logoScale"
     )
 
-    LaunchedEffect(Unit) {
-        delay(2000.milliseconds)
-        onFinished()
-    }
 
     Box(
         modifier = Modifier

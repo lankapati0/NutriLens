@@ -44,14 +44,6 @@ fun FavoritesScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        Text(
-            text = "Favorites",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         if (favoriteProduct.isEmpty()) {
             GlassCard(
                 modifier = Modifier.fillMaxWidth()

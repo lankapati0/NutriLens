@@ -144,7 +144,6 @@ fun CameraPreview(modifier: Modifier = Modifier,
                 e.printStackTrace()
             }
         },executor)
-
         onDispose {
             if(cameraProviderFuture.isDone){
                 cameraProviderFuture.get().unbindAll()

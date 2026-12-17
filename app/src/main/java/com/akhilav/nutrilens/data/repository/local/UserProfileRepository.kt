@@ -1,4 +1,4 @@
-package com.akhilav.nutrilens.data.repository
+package com.akhilav.nutrilens.data.repository.local
 
 import com.akhilav.nutrilens.data.local.dao.UserProfileDao
 import com.akhilav.nutrilens.data.local.entity.UserProfileEntity

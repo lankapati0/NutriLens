@@ -49,14 +49,6 @@ fun HealthyAlternativesScreen(
             .padding(16.dp)
     ) {
         Text(
-            text = "Healthy Alternatives",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
             text = "Find alternative food products with better nutritional values.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant

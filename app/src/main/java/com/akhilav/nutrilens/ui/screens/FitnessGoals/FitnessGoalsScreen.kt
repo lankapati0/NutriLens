@@ -1,8 +1,10 @@
 package com.akhilav.nutrilens.ui.screens.FitnessGoals
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,11 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,6 +48,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,8 +63,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akhilav.nutrilens.data.local.entity.FitnessGoalEntity
+import com.akhilav.nutrilens.ui.component.GlassCard
+import com.akhilav.nutrilens.viewmodels.HealthConnect.HealthConnectViewModel
 import com.akhilav.nutrilens.viewmodels.fitnessGoal.FitnessGoalViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,536 +79,344 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FitnessGoalsScreen(
-    viewModel: FitnessGoalViewModel = hiltViewModel()
-){
+    viewModel: FitnessGoalViewModel = hiltViewModel(),
+    onRequestHealthPermissions: () -> Unit,
+    onWeightLossClick: () -> Unit,
+    onWeightGainClick: () -> Unit,
+    onDailyStepsClick: () -> Unit,
+    onWorkoutSessionsClick: () -> Unit,
+    onRunningDistanceClick: () -> Unit,
+    onActiveMinutesClick: () -> Unit
+) {
     val fitnessGoals by viewModel.fitnessGoals.collectAsStateWithLifecycle()
-    var showGoalSheet by remember { mutableStateOf(false) }
-    var showProgressSheet by remember { mutableStateOf(false) }
-    var selectedGoal by remember { mutableStateOf<FitnessGoalEntity?>(null) }
-    var updatedProgress by remember { mutableStateOf("") }
+
+    val healthConnectViewModel: HealthConnectViewModel = hiltViewModel()
+    val isHealthConnectAvailable by healthConnectViewModel.isAvailable.collectAsStateWithLifecycle()
+    val grantedPermissions by healthConnectViewModel.grantedPermissions.collectAsStateWithLifecycle()
+
+    val fitnessGoalPermissions = healthConnectViewModel.fitnessGoalPermissions
+    val hasFitnessGoalPermissions =
+        grantedPermissions.containsAll(fitnessGoalPermissions)
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                healthConnectViewModel.refreshPermissions()
+                viewModel.refreshWeightGoals()
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val activeGoals = fitnessGoals.count { !it.isCompleted }
+    val completedGoals = fitnessGoals.count { it.isCompleted }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
-    ){
+    ) {
+
         item {
-            Text(
-                text = "Set your goals and track your progress",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        // Fitness Overview
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 2.dp
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Move. Grow. Achieve.",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
                 )
+
+                Text(
+                    text = "Small steps today. Stronger you tomorrow.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Fitness Overview",
+                        text = "Your Fitness Overview",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
 
-                    Text(
-                        text = "Your fitness journey starts with a goal.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Active Goals")
-                        Text(
-                            text = fitnessGoals.count { !it.isCompleted }.toString(),
-                            fontWeight = FontWeight.Bold
+                        FitnessOverviewItem(
+                            title = "Active Goals",
+                            count = activeGoals,
+                            modifier = Modifier.weight(1f),
+                            accent = Color(0xFF18A878)
                         )
-                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Completed Goals")
-                        Text(
-                            text = fitnessGoals.count { it.isCompleted }.toString(),
-                            fontWeight = FontWeight.Bold
+                        FitnessOverviewItem(
+                            title = "Completed",
+                            count = completedGoals,
+                            modifier = Modifier.weight(1f),
+                            accent = Color(0xFF8B68D8)
                         )
                     }
                 }
             }
         }
-        // Your Fitness Goals
+
         item {
-            if (fitnessGoals.isEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
-                            alpha = 0.4f
-                        )
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Flag,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-
-                        Text(
-                            text = "No Goals Yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            text = "Create your first fitness goal and start tracking your progress.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-        }
-        // Saved Fitness Goals
-        items(fitnessGoals) { goal ->
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(2.dp)
+            GlassCard(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = goal.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = Color(0xFFE45C78)
+                        )
 
+                        Text(
+                            text = "Health Connect",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    when {
+                        !isHealthConnectAvailable -> {
                             Text(
-                                text = "${goal.targetValue} ${goal.unit}",
+                                text = "Health Connect is not available on this device.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        hasFitnessGoalPermissions -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2E9D65)
+                                )
+
+                                Spacer(Modifier.width(8.dp))
+
+                                Text("Connected — fitness data access granted")
+                            }
+                        }
+
+                        else -> {
+                            Text(
+                                text = "Connect Health Connect to automatically track your weight, steps, distance and workouts.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Text(
-                                text = "Target date: ${
-                                    SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-                                        .format(Date(goal.targetDate))
-                                }",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                viewModel.deleteGoal(goal)
+                            Button(
+                                onClick = {
+                                    onRequestHealthPermissions()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Connect Health Connect")
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Delete goal",
-                                tint = MaterialTheme.colorScheme.error
-                            )
                         }
                     }
-
-                    val progress = if (goal.targetValue > 0) {
-                        (goal.currentValue / goal.targetValue)
-                            .toFloat()
-                            .coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    if (goal.isCompleted) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = Color(0xFF2E9D65),
-                                modifier = Modifier.size(18.dp)
-                            )
-
-                            Text(
-                                text = "Completed",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E9D65)
-                            )
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            selectedGoal = goal
-                            updatedProgress = goal.currentValue.toString()
-                            showProgressSheet = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = null
-                        )
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Text("Update Progress")
-                    }
-
-
-                    Text(
-                        text = "${goal.currentValue} / ${goal.targetValue} ${goal.unit}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
-        // Create Fitness Goal
+
         item {
-            Button(
-                onClick = {showGoalSheet = true},
+            Text(
+                text = "Daily Activity",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+            FitnessActivityCard(
+                title = "Daily Steps",
+                subtitle = "Build a consistent walking habit",
+                emoji = "👟",
+                accent = Color(0xFF16A6A0),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onDailyStepsClick
+            )
+        }
+
+        item {
+            Text(
+                text = "Body Goals",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FitnessActivityCard(
+                    title = "Weight Loss",
+                    subtitle = "Work towards a healthier weight",
+                    emoji = "⚖️",
+                    accent = Color(0xFFEA8B48),
+                    modifier = Modifier.weight(1f),
+                    onClick = onWeightLossClick
+                )
+
+                FitnessActivityCard(
+                    title = "Weight Gain",
+                    subtitle = "Build towards your target weight",
+                    emoji = "💪",
+                    accent = Color(0xFF8B70D6),
+                    modifier = Modifier.weight(1f),
+                    onClick = onWeightGainClick
+                )
+            }
+        }
+
+        item {
+            Text(
+                text = "Performance Goals",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FitnessActivityCard(
+                    title = "Workouts",
+                    subtitle = "Track your exercise sessions",
+                    emoji = "🏋️",
+                    accent = Color(0xFFE16B83),
+                    modifier = Modifier.weight(1f),
+                    onClick = onWorkoutSessionsClick
+                )
+
+                FitnessActivityCard(
+                    title = "Running",
+                    subtitle = "Improve your running distance",
+                    emoji = "🏃",
+                    accent = Color(0xFF438DCE),
+                    modifier = Modifier.weight(1f),
+                    onClick = onRunningDistanceClick
+                )
+            }
+        }
+
+        item {
+            FitnessActivityCard(
+                title = "Active Minutes",
+                subtitle = "Make more time for movement every day",
+                emoji = "⏱️",
+                accent = Color(0xFF36A66C),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onActiveMinutesClick
+            )
+        }
+
+        item {
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun FitnessOverviewItem(title: String, count: Int, modifier: Modifier = Modifier, accent: Color){
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(accent.copy(alpha = 0.10f))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = accent
+        )
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+@Composable
+private fun FitnessActivityCard(title: String, subtitle: String, emoji: String,
+                                accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit){
+    GlassCard(
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp)
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = emoji,
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null
+                    imageVector = Icons.Default.ArrowForward,
+                    contentDescription = "Open $title",
+                    tint = accent
                 )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = "Create Fitness Goal",
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-
-    }
-
-
-
-    if(showGoalSheet){
-        ModalBottomSheet(
-            onDismissRequest = {
-                showGoalSheet = false
-            }
-        ) {
-            var selectedGoalType by remember {
-                mutableStateOf("Weight Loss")
-            }
-            var targetValue by remember {
-                mutableStateOf("")
-            }
-            var targetDate by remember {
-                mutableStateOf(System.currentTimeMillis())
-            }
-            val goalUnit = when (selectedGoalType) {
-                "Weight Loss", "Weight Gain" -> "kg"
-                "Daily Steps" -> "steps"
-                "Workout Sessions" -> "sessions"
-                "Running Distance" -> "km"
-                "Active Minutes" -> "minutes"
-                else -> ""
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "Create Fitness Goal",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "Set a personal fitness target and track your progress.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    text = "Goal Type",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        "Weight Loss",
-                        "Weight Gain",
-                        "Daily Steps",
-                        "Workout Sessions",
-                        "Running Distance",
-                        "Active Minutes"
-                    ).forEach { goal ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selectedGoalType == goal)
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    else
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                )
-                                .clickable {
-                                    selectedGoalType = goal
-                                }
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedGoalType == goal,
-                                onClick = {
-                                    selectedGoalType = goal
-                                }
-                            )
-
-                            Text(
-                                text = goal,
-                                modifier = Modifier.padding(start = 8.dp),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = targetValue,
-                    onValueChange = {
-                        targetValue = it
-                    },
-                    label = {
-                        Text("Target ($goalUnit)")
-                    },
-                    placeholder = {
-                        Text("Enter your target")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal
-                    )
-                )
-                var showDatePicker by remember {
-                    mutableStateOf(false)
-                }
-                OutlinedButton(
-                    onClick = {
-                        showDatePicker = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Choose Target Date"
-                    )
-                }
-                if (showDatePicker) {
-                    val datePickerState = rememberDatePickerState(
-                        initialSelectedDateMillis = targetDate
-                    )
-
-                    DatePickerDialog(
-                        onDismissRequest = {
-                            showDatePicker = false
-                        },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    datePickerState.selectedDateMillis?.let {
-                                        targetDate = it
-                                    }
-                                    showDatePicker = false
-                                }
-                            ) {
-                                Text("Confirm")
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    showDatePicker = false
-                                }
-                            ) {
-                                Text("Cancel")
-                            }
-                        }
-                    ) {
-                        DatePicker(state = datePickerState)
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        val value = targetValue.toDoubleOrNull()
-
-                        if (value != null && value > 0) {
-                            viewModel.addGoal(
-                                FitnessGoalEntity(
-                                    title = selectedGoalType,
-                                    goalType = selectedGoalType,
-                                    targetValue = value,
-                                    currentValue = 0.0,
-                                    unit = goalUnit,
-                                    startDate = System.currentTimeMillis(),
-                                    targetDate = targetDate,
-                                    isCompleted = false
-                                )
-                            )
-
-                            showGoalSheet = false
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    enabled = (targetValue.toDoubleOrNull() ?: 0.0) > 0,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        text = "Save Fitness Goal",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-    }
-
-    if (showProgressSheet && selectedGoal != null) {
-        ModalBottomSheet(
-            onDismissRequest = {
-                showProgressSheet = false
-                selectedGoal = null
-            }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "Update Progress",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "${selectedGoal!!.title} — Target: ${selectedGoal!!.targetValue} ${selectedGoal!!.unit}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedTextField(
-                    value = updatedProgress,
-                    onValueChange = { updatedProgress = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Current Progress (${selectedGoal!!.unit})")
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal
-                    )
-                )
-
-                Button(
-                    onClick = {
-                        val value = updatedProgress.toDoubleOrNull()
-
-                        if (value != null && value >= 0) {
-                            val goal = selectedGoal!!
-
-                            viewModel.updateGoal(
-                                goal.copy(
-                                    currentValue = value,
-                                    isCompleted = value >= goal.targetValue
-                                )
-                            )
-
-                            showProgressSheet = false
-                            selectedGoal = null
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    enabled = (updatedProgress.toDoubleOrNull() ?: -1.0) >= 0,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        text = "Save Progress",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
         }
     }

@@ -1,13 +1,15 @@
 package com.akhilav.nutrilens.viewmodels.weightEntry
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.akhilav.nutrilens.data.repository.WeightRepository
+import com.akhilav.nutrilens.data.repository.local.WeightRepository
+import com.akhilav.nutrilens.viewmodels.fitnessGoal.FitnessGoalViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
@@ -38,10 +40,19 @@ class WeightViewModel @Inject constructor(
             null
         )
 
-    fun saveWeight(weightKg: Double){
+    fun saveWeight(weightKg: Double,fitnessGoalViewModel: FitnessGoalViewModel){
         if(weightKg <=0) return
         viewModelScope.launch {
             repository.saveWeight(weightKg)
+            fitnessGoalViewModel.refreshWeightGoals()
+        }
+    }
+
+    fun syncWeightFromHealthConnect(fitnessGoalViewModel: FitnessGoalViewModel){
+        viewModelScope.launch {
+            val endTime = Instant.now()
+            repository.syncWeightFromHealthConnect(endTime.minus(Duration.ofDays(30)), endTime)
+            fitnessGoalViewModel.refreshWeightGoals()
         }
     }
 

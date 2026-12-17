@@ -1,8 +1,9 @@
-package com.akhilav.nutrilens.utils
+package com.akhilav.nutrilens.utils.workers
 
 import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.akhilav.nutrilens.utils.NotificationHelper
 
 class WaterReminderWorker(context: Context, workerParams: WorkerParameters) :
     Worker(context,workerParams){

@@ -3,7 +3,7 @@ package com.akhilav.nutrilens.viewmodels.mealplanner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.local.entity.MealPlanEntity
-import com.akhilav.nutrilens.data.repository.MealPlanRepository
+import com.akhilav.nutrilens.data.repository.local.MealPlanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn

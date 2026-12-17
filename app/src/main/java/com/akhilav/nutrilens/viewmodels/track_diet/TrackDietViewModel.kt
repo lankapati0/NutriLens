@@ -1,11 +1,12 @@
 package com.akhilav.nutrilens.viewmodels.track_diet
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.local.dao.DailyNutritionSummary
 import com.akhilav.nutrilens.data.local.datastore.NutritionPreferences
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
-import com.akhilav.nutrilens.data.repository.FoodConsumptionRepository
+import com.akhilav.nutrilens.data.repository.local.FoodConsumptionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -173,6 +175,26 @@ class TrackDietViewModel @Inject constructor(
 
     fun selectRange(range:String){
         _selectedRange.value = range
+    }
+
+    fun deleteFoodConsumption(id:Long){
+        viewModelScope.launch {
+            try {
+                repository.deleteFoodConsumption(id)
+            }catch (e: Exception){
+                Log.e("TrackDietViewModel","Failed to delete food consumption",e)
+            }
+        }
+    }
+
+    fun retryPendingHealthConnectDeletions(){
+        viewModelScope.launch {
+            try {
+                repository.retryPendingHealthConnectDeletions()
+            }catch (e: Exception){
+                Log.e("TrackDietViewModel","Failed to retry pending food deletions",e)
+            }
+        }
     }
 
 }

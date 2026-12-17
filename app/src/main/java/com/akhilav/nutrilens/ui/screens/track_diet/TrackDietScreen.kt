@@ -14,9 +14,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.patrykandpatrick.vico.compose.common.Fill
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -128,15 +132,15 @@ fun TrackDietScreen(
         }
     }
 
+    LaunchedEffect(Unit){
+        viewModel.retryPendingHealthConnectDeletions()
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(
             rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "Track Diet",
-            style = MaterialTheme.typography.headlineMedium
-        )
         Text(text= selectedDate.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
             style = MaterialTheme.typography.titleMedium
         )
@@ -325,6 +329,17 @@ fun TrackDietScreen(
                                         "${it.toInt()} kcal"
                                     } ?: "—"
                                 )
+                                IconButton(
+                                    onClick = {
+                                        viewModel.deleteFoodConsumption(entry.id)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = "Delete food",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
                         }
                     }

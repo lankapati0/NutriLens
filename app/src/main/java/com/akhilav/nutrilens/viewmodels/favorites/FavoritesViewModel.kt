@@ -3,7 +3,7 @@ package com.akhilav.nutrilens.viewmodels.favorites
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.local.entity.ProductEntity
-import com.akhilav.nutrilens.data.repository.ProductRepository
+import com.akhilav.nutrilens.data.repository.local.ProductRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

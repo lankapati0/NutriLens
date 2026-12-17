@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,8 +58,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akhilav.nutrilens.data.local.entity.FastingSessionEntity
+import com.akhilav.nutrilens.data.repository.local.NutritionConnectionStatus
+import com.akhilav.nutrilens.ui.component.GlassCard
 import com.akhilav.nutrilens.ui.theme.BrandDeepTeal
 import com.akhilav.nutrilens.ui.theme.BrandMint
 import com.akhilav.nutrilens.ui.theme.BrandOceanTeal
@@ -65,6 +72,10 @@ import com.akhilav.nutrilens.ui.theme.BrandSage
 import com.akhilav.nutrilens.viewmodels.fasting.FastingTrackerViewModel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
@@ -100,15 +111,7 @@ fun FastingTrackerScreen(
     } ?: 0L
 
     var currentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-
-    LaunchedEffect(activeSession?.startTime) {
-        if(activeSession != null){
-            while(true){
-                currentTimeMillis = System.currentTimeMillis()
-                delay(1000L.milliseconds)
-            }
-        }
-    }
+    var nutritionCurrentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
 
     val elapsedSeconds:Long = activeSession?.let {
         ((currentTimeMillis - it.startTime)/1000L).coerceAtLeast(0L)
@@ -120,221 +123,415 @@ fun FastingTrackerScreen(
 
     val remainingSeconds:Long = (targetSeconds - elapsedSeconds).coerceAtLeast(0L)
 
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()),
+    val nutritionInsights by viewModel.nutritionInsights.collectAsStateWithLifecycle()
+
+    val nutritionConnectionStatus by viewModel.nutritionConnectionStatus.collectAsStateWithLifecycle()
+
+    LaunchedEffect(activeSession?.startTime) {
+        if(activeSession != null){
+            while(true){
+                currentTimeMillis = System.currentTimeMillis()
+                delay(1000L.milliseconds)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        viewModel.loadTodayNutritionInsights()
+    }
+
+    LaunchedEffect(nutritionInsights.lastMealTime) {
+        if(nutritionInsights.lastMealTime!= null){
+            while(true){
+                nutritionCurrentTimeMillis = System.currentTimeMillis()
+                delay(60_000L.milliseconds)
+            }
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver {_,event ->
+            if(event == Lifecycle.Event.ON_RESUME){
+                viewModel.loadTodayNutritionInsights()
+                viewModel.loadNutritionConnectionStatus()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // Header
-        Column {
-            Text(
-                text = "Fasting Tracker",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onBackground
-            )
-
-            Text(
-                text = "Build healthier eating habits",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant
-            )
-        }
-        // Fasting status card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = colorScheme.surface
-            ),
-            border = BorderStroke(1.dp,BrandMint.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(6.dp)
-        ){
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ){
-                Text(
-                    text = "YOUR FASTING JOURNEY",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = BrandOceanTeal,    letterSpacing = 2.sp,
-                            fontWeight = FontWeight.Bold
-                )
+        item{
+            Column {
 
                 Text(
-                    text = if(activeSession == null) "Ready to start?" else "You're fasting!",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
-                )
-                OutlinedTextField(
-                    value = selectedTargetHours,
-                    onValueChange = { value ->
-                        if (value.length <= 2 && value.all { it.isDigit() }) {
-                            selectedTargetHours = value
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Fasting duration")
-                    },
-                    suffix = {
-                        Text("hours")
-                    },shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = BrandOceanTeal,
-                        unfocusedBorderColor = colorScheme.outlineVariant,
-                        focusedLabelColor = BrandOceanTeal,
-                        cursorColor = BrandOceanTeal
-                    ),
-                    singleLine = true,
-                    enabled = activeSession == null,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number
-                    )
-                )
-
-                FastingProgressRing(
-                    progress = fastingProgress,
-                    elapsedTime = formatFastingTime(elapsedSeconds),
-                    targetTime = "$targetHours Hours",
-                    remainingTime = "${formatFastingTime(remainingSeconds)} remaining"
-                )
-
-                Button(
-                    onClick = {
-                        if (activeSession == null) {
-                            val hours = selectedTargetHours.toIntOrNull()
-
-                            if (hours != null && hours in 1..23) {
-                                viewModel.startFast(hours)
-                            }
-                        } else {
-                            viewModel.endFast(activeSession!!)
-                        }
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BrandDeepTeal,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(24.dp,16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = activeSession != null ||
-                            (selectedTargetHours.toIntOrNull() in 1..23)
-                ) {
-                    Text(
-                        if (activeSession == null) {
-                            "Start Fast"
-                        } else {
-                            "End Fast"
-                        }
-                    )
-                }
-            }
-        }
-
-        // Fasting plan
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = colorScheme.surface
-            )
-        ){
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ){
-                Text(
-                    text = "Fasting Plan",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "$targetHours:${24-targetHours} Intermittent fasting",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorScheme.primary
-                )
-                Text(
-                    text = "$targetHours hours fasting • ${24 - targetHours} hours eating window",
+                    text = "Build healthier eating habits",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant
                 )
             }
         }
+        // Fasting status card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = colorScheme.surface
+                ),
+                border = BorderStroke(1.dp,BrandMint.copy(alpha = 0.35f)),
+                elevation = CardDefaults.cardElevation(6.dp)
+            ){
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ){
+                    Text(
+                        text = "YOUR FASTING JOURNEY",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BrandOceanTeal,    letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = if(activeSession == null) "Ready to start?" else "You're fasting!",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    )
+                    OutlinedTextField(
+                        value = selectedTargetHours,
+                        onValueChange = { value ->
+                            if (value.length <= 2 && value.all { it.isDigit() }) {
+                                selectedTargetHours = value
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = {
+                            Text("Fasting duration")
+                        },
+                        suffix = {
+                            Text("hours")
+                        },shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BrandOceanTeal,
+                            unfocusedBorderColor = colorScheme.outlineVariant,
+                            focusedLabelColor = BrandOceanTeal,
+                            cursorColor = BrandOceanTeal
+                        ),
+                        singleLine = true,
+                        enabled = activeSession == null,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        )
+                    )
+
+                    FastingProgressRing(
+                        progress = fastingProgress,
+                        elapsedTime = formatFastingTime(elapsedSeconds),
+                        targetTime = "$targetHours Hours",
+                        remainingTime = "${formatFastingTime(remainingSeconds)} remaining"
+                    )
+
+                    Button(
+                        onClick = {
+                            if (activeSession == null) {
+                                val hours = selectedTargetHours.toIntOrNull()
+
+                                if (hours != null && hours in 1..23) {
+                                    viewModel.startFast(hours)
+                                }
+                            } else {
+                                viewModel.endFast(activeSession!!)
+                            }
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandDeepTeal,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(24.dp,16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = activeSession != null ||
+                                (selectedTargetHours.toIntOrNull() in 1..23)
+                    ) {
+                        Text(
+                            if (activeSession == null) {
+                                "Start Fast"
+                            } else {
+                                "End Fast"
+                            }
+                        )
+                    }
+                }
+            }
+
+        }
+        // Fasting plan
+        item{
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = colorScheme.surface
+                )
+            ){
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ){
+                    Text(
+                        text = "Fasting Plan",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = "$targetHours:${24-targetHours} Intermittent fasting",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.primary
+                    )
+                    Text(
+                        text = "$targetHours hours fasting • ${24 - targetHours} hours eating window",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+        }
         // Today's summary
-        Text(
-            text = "Today's Summary",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ){
-            SummaryCard(
-                title = "Total Fasts",
-                value = allSessions.count { session ->
-                    session.endTime != null &&
-                            java.text.SimpleDateFormat(
-                                "yyyyMMdd",
-                                java.util.Locale.getDefault()
-                            ).format(java.util.Date(session.startTime)) ==
-                            java.text.SimpleDateFormat(
-                                "yyyyMMdd",
-                                java.util.Locale.getDefault()
-                            ).format(java.util.Date())
-                }.toString(),
-                modifier = Modifier.weight(1f)
+        item{
+            Text(
+                text = "Today's Summary",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
             )
 
-            SummaryCard(
-                title = "Fasting Hours",
-                value = run {
-                    val today = java.text.SimpleDateFormat(
-                        "yyyyMMdd",
-                        java.util.Locale.getDefault()
-                    ).format(java.util.Date())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ){
+                SummaryCard(
+                    title = "Total Fasts",
+                    value = allSessions.count { session ->
+                        session.endTime != null &&
+                                java.text.SimpleDateFormat(
+                                    "yyyyMMdd",
+                                    java.util.Locale.getDefault()
+                                ).format(java.util.Date(session.startTime)) ==
+                                java.text.SimpleDateFormat(
+                                    "yyyyMMdd",
+                                    java.util.Locale.getDefault()
+                                ).format(java.util.Date())
+                    }.toString(),
+                    modifier = Modifier.weight(1f)
+                )
 
-                    val totalSeconds = allSessions
-                        .filter { session ->
-                            session.endTime != null &&
-                                    java.text.SimpleDateFormat(
-                                        "yyyyMMdd",
-                                        java.util.Locale.getDefault()
-                                    ).format(java.util.Date(session.startTime)) == today
-                        }
-                        .sumOf { session ->
-                            (session.endTime!! - session.startTime) / 1000L
-                        }
+                SummaryCard(
+                    title = "Fasting Hours",
+                    value = run {
+                        val today = java.text.SimpleDateFormat(
+                            "yyyyMMdd",
+                            java.util.Locale.getDefault()
+                        ).format(java.util.Date())
 
-                    "${totalSeconds / 3600}h ${(totalSeconds % 3600) / 60}m"
-                },
-                modifier = Modifier.weight(1f)
-            )
+                        val totalSeconds = allSessions
+                            .filter { session ->
+                                session.endTime != null &&
+                                        java.text.SimpleDateFormat(
+                                            "yyyyMMdd",
+                                            java.util.Locale.getDefault()
+                                        ).format(java.util.Date(session.startTime)) == today
+                            }
+                            .sumOf { session ->
+                                (session.endTime!! - session.startTime) / 1000L
+                            }
+
+                        "${totalSeconds / 3600}h ${(totalSeconds % 3600) / 60}m"
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onViewDetail,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Analytics,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("View Fasting Insights")
+            }
+
         }
-        OutlinedButton(
-            onClick = onViewDetail,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Analytics,
-                contentDescription = null
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("View Fasting Insights")
-        }
-        FastingHistorySection(allSessions,selectedHistoryFilter,{selectedHistoryFilter = it})
+        // Nutrition Insights
+        item {
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Today's Nutrition Insights",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
 
-        WeeklyAnalyticsSection(weeklyTotalSeconds, averangeFastSeconds, longestFastSeconds)
+                    if(nutritionConnectionStatus == NutritionConnectionStatus.UNAVAILABLE){
+                        Text(
+                            text = "Health Connect is unavailable on this device.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if(nutritionConnectionStatus == NutritionConnectionStatus.PERMISSION_REQUIRED){
+                        Text(
+                            text = "Nutrition permission required.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Connect Health Connect to see your meal insights here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else if (nutritionInsights.mealCount == 0) {
+                        Text(
+                            text = "No nutrition records found today.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Your meal insights will appear here when nutrition data is available in Health Connect.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Recorded meals",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = nutritionInsights.mealCount.toString(),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "First meal",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = nutritionInsights.firstMealTime
+                                        ?.atZone(ZoneId.systemDefault())
+                                        ?.format(DateTimeFormatter.ofPattern("hh:mm a"))
+                                        ?: "--",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Last meal",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = nutritionInsights.lastMealTime
+                                        ?.atZone(ZoneId.systemDefault())
+                                        ?.format(DateTimeFormatter.ofPattern("hh:mm a"))
+                                        ?: "--",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "Eating window",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val eatingMinutes =
+                                    if (nutritionInsights.firstMealTime != null &&
+                                        nutritionInsights.lastMealTime != null
+                                    ) {
+                                        Duration.between(
+                                            nutritionInsights.firstMealTime,
+                                            nutritionInsights.lastMealTime
+                                        ).toMinutes().coerceAtLeast(0)
+                                    } else {
+                                        0L
+                                    }
+
+                                Text(
+                                    text = "${eatingMinutes / 60}h ${eatingMinutes % 60}m",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+
+                        }
+                        HorizontalDivider()
+                        val lastMealTime = nutritionInsights.lastMealTime
+                        if(lastMealTime !=null){
+                            val minutesSincesLastMeal = Duration.between(lastMealTime,
+                                Instant.ofEpochMilli(nutritionCurrentTimeMillis)).toMinutes().coerceAtLeast(0)
+                            Column {
+                                Text(
+                                    text = "Time Since Last Meal",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Text(
+                                    text = "${minutesSincesLastMeal / 60}h ${minutesSincesLastMeal % 60}m",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                    }
+                }
+            }
+        }
+        // Fasting History
+        item{
+            FastingHistorySection(allSessions,selectedHistoryFilter,{selectedHistoryFilter = it})
+        }
+        // Weekly Analytics
+        item{
+            WeeklyAnalyticsSection(weeklyTotalSeconds, averangeFastSeconds, longestFastSeconds)
+        }
 
     }
-
-
 
 }
 

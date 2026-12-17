@@ -44,16 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akhilav.nutrilens.data.local.entity.FastingSessionEntity
+import com.akhilav.nutrilens.ui.component.GlassCard
+import com.akhilav.nutrilens.ui.screens.weightTrack.WeightTrendChart
 import com.akhilav.nutrilens.viewmodels.fasting.FastingTrackerViewModel
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
-import com.patrykandpatrick.vico.compose.cartesian.data.lineSeries
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer.LineProvider.Companion.series
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import kotlinx.coroutines.delay
 import kotlin.collections.emptyList
 
@@ -149,18 +142,21 @@ fun FastingTrackerDetailScreen(
 
     val activeTargetSeconds = (activeSession?.targetHours ?: 16) * 3600L
     val activeFastingProgress = (elapsedFastingSeconds.toFloat() / activeTargetSeconds.toFloat()).coerceIn(0f, 1f)
-    val modelProducer = remember {
-        CartesianChartModelProducer()
-    }
 
-    LaunchedEffect(weeklyDailyHours) {
-        modelProducer.runTransaction {
-            lineSeries {
-                series(weeklyDailyHours)
-            }
-        }
-    }
+    val weeklyChartMeasurements = weeklyDailyHours.mapIndexed { index, hours ->
+        val calendar = java.util.Calendar.getInstance()
+        calendar.add(java.util.Calendar.DAY_OF_YEAR, -(6 - index))
 
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        calendar.set(java.util.Calendar.MINUTE, 0)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        calendar.set(java.util.Calendar.MILLISECOND, 0)
+
+        Pair(
+            calendar.timeInMillis,
+            hours.toDouble()
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -176,12 +172,8 @@ fun FastingTrackerDetailScreen(
         }
         // Current Fasting Session
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
             ) {
                 Column(
                     modifier = Modifier
@@ -329,12 +321,8 @@ fun FastingTrackerDetailScreen(
         }
         // This Week
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -404,12 +392,8 @@ fun FastingTrackerDetailScreen(
         }
         // Weekly Fasting Trends
         item {
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -426,22 +410,8 @@ fun FastingTrackerDetailScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    WeightTrendChart(weeklyChartMeasurements, "h")
 
-                    CartesianChartHost(
-                        chart = rememberCartesianChart(
-                            rememberLineCartesianLayer(),
-                            startAxis = VerticalAxis.rememberStart(),
-                            bottomAxis = HorizontalAxis.rememberBottom(
-                                valueFormatter = CartesianValueFormatter { _, value, _ ->
-                                    weeklyDayLabels.getOrNull(value.toInt()) ?: ""
-                                }
-                            )
-                        ),
-                        modelProducer = modelProducer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                    )
                 }
             }
         }
@@ -457,9 +427,8 @@ fun FastingTrackerDetailScreen(
                 )
 
                 if (completedSessions.isEmpty()) {
-                    Card(
+                    GlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
                             text = "No completed fasting sessions yet.",
@@ -484,12 +453,8 @@ private fun FastingStatCard(
     icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    GlassCard(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -555,12 +520,8 @@ private fun FastingHistoryDetailCard(
             (session.endTime ?: session.startTime) - session.startTime
             ).coerceAtLeast(0L) / 1000L
 
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

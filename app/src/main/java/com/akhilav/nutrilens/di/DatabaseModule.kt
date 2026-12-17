@@ -3,18 +3,23 @@ package com.akhilav.nutrilens.di
 import android.content.Context
 import androidx.room.Room
 import androidx.work.impl.Migration_15_16
+import com.akhilav.nutrilens.data.local.dao.ActiveRunningSessionDao
+import com.akhilav.nutrilens.data.local.dao.ActiveSleepSessionDao
 import com.akhilav.nutrilens.data.local.dao.ActivityDao
+import com.akhilav.nutrilens.data.local.dao.BodyCompositionDao
 import com.akhilav.nutrilens.data.local.dao.FastingSessionDao
 import com.akhilav.nutrilens.data.local.dao.FitnessGoalDao
 import com.akhilav.nutrilens.data.local.dao.FoodConsumptionDao
 import com.akhilav.nutrilens.data.local.dao.MealPlanDao
 import com.akhilav.nutrilens.data.local.dao.ProductDao
+import com.akhilav.nutrilens.data.local.dao.RunningDao
 import com.akhilav.nutrilens.data.local.dao.ScanHistoryDao
 import com.akhilav.nutrilens.data.local.dao.SleepDao
 import com.akhilav.nutrilens.data.local.dao.UserProfileDao
 import com.akhilav.nutrilens.data.local.dao.WaterIntakeDao
 import com.akhilav.nutrilens.data.local.dao.WeightEntryDao
 import com.akhilav.nutrilens.data.local.dao.WeightGoalDao
+import com.akhilav.nutrilens.data.local.dao.WorkoutDao
 import com.akhilav.nutrilens.data.local.database.NutriLensDatabase
 import dagger.Module
 import dagger.Provides
@@ -42,7 +47,16 @@ object DatabaseModule {
                 NutriLensDatabase.MIGRATION_15_16, NutriLensDatabase.MIGRATION_16_17,
                 NutriLensDatabase.MIGRATION_17_18, NutriLensDatabase.MIGRATION_18_19,
                 NutriLensDatabase.MIGRATION_19_20, NutriLensDatabase.MIGRATION_20_21,
-                NutriLensDatabase.MIGRATION_21_22)
+                NutriLensDatabase.MIGRATION_21_22, NutriLensDatabase.MIGRATION_22_23,
+                NutriLensDatabase.MIGRATION_23_24,NutriLensDatabase.MIGRATION_24_25,
+                NutriLensDatabase.MIGRATION_25_26, NutriLensDatabase.MIGRATION_26_27,
+                NutriLensDatabase.MIGRATION_27_28, NutriLensDatabase.MIGRATION_28_29,
+                NutriLensDatabase.MIGRATION_29_30, NutriLensDatabase.MIGRATION_30_31,
+                NutriLensDatabase.MIGRATION_31_32, NutriLensDatabase.MIGRATION_32_33,
+                NutriLensDatabase.MIGRATION_33_34, NutriLensDatabase.MIGRATION_34_35,
+                NutriLensDatabase.MIGRATION_35_36, NutriLensDatabase.MIGRATION_36_37,
+                )
+
             .build()
     }
 
@@ -97,4 +111,22 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideActivityDao(database: NutriLensDatabase): ActivityDao = database.activityDao()
+
+    @Provides
+    @Singleton
+    fun provideActiveSleepSessionDao(database: NutriLensDatabase): ActiveSleepSessionDao = database.activeSleepSessionDao()
+
+    @Provides
+    @Singleton
+    fun provideBodyCompositionDao(database: NutriLensDatabase): BodyCompositionDao = database.bodyCompositionDao()
+    @Provides
+    @Singleton
+    fun provideRunningDao(database: NutriLensDatabase): RunningDao = database.runningDao()
+    @Provides
+    @Singleton
+    fun provideActiveRunningSessionDao(database: NutriLensDatabase): ActiveRunningSessionDao = database.activeRunningSessionDao()
+
+    @Provides
+    @Singleton
+    fun provideWorkoutDao(database: NutriLensDatabase): WorkoutDao = database.workoutDao()
 }

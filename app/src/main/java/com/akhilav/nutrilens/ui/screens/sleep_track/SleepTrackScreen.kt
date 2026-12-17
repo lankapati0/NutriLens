@@ -1,7 +1,10 @@
 package com.akhilav.nutrilens.ui.screens.sleep_track
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -45,12 +49,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -59,9 +66,12 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,22 +82,35 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.akhilav.nutrilens.data.local.entity.ActiveSleepSessionEntity
 import com.akhilav.nutrilens.data.local.entity.SleepEntity
 import com.akhilav.nutrilens.ui.component.AppToastType
+import com.akhilav.nutrilens.ui.component.GlassCard
 import com.akhilav.nutrilens.ui.component.LocalAppToast
 import com.akhilav.nutrilens.ui.theme.BrandCoral
 import com.akhilav.nutrilens.ui.theme.BrandDeepTeal
 import com.akhilav.nutrilens.ui.theme.BrandMint
 import com.akhilav.nutrilens.ui.theme.BrandOceanTeal
 import com.akhilav.nutrilens.viewmodels.sleep_tracker.SleepViewModel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import java.util.Calendar
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,10 +118,105 @@ fun SleepTrackScreen(
     onSleepDetailClick:()-> Unit = {},
     sleepViewModel: SleepViewModel = hiltViewModel()
 ) {
-    val appToast = LocalAppToast.current
-    val colorScheme = MaterialTheme.colorScheme
     val sleepRecords by sleepViewModel.sleepRecords.collectAsStateWithLifecycle()
+    val activeSleepSession by sleepViewModel.activeSleepSession.collectAsStateWithLifecycle()
+    val bedtimeReminderEnabled by sleepViewModel.sleepBedtimeReminderEnabled.collectAsStateWithLifecycle()
+    val bedtimeReminderHour by sleepViewModel.sleepBedtimeReminderHour.collectAsStateWithLifecycle()
+    val wakeupReminderEnabled by sleepViewModel.sleepWakeupReminderEnabled.collectAsStateWithLifecycle()
+    val wakeupReminderHour by sleepViewModel.sleepWakeupReminderHour.collectAsStateWithLifecycle()
+    val bedtimeReminderMinute by sleepViewModel.sleepBedtimeReminderMinute.collectAsStateWithLifecycle()
+    val wakeupReminderMinute by sleepViewModel.sleepWakeupReminderMinute.collectAsStateWithLifecycle()
+    val recentPhoneSleepEstimate by sleepViewModel.recentPhoneSleepEstimate.collectAsStateWithLifecycle()
+
+    var hasPhoneUsageAccess by remember {mutableStateOf(sleepViewModel.hasPhoneUsageAccess())}
+    val usageAccessSettingsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        hasPhoneUsageAccess = sleepViewModel.hasPhoneUsageAccess()
+    }
+
+
+    LaunchedEffect(hasPhoneUsageAccess) {
+        if (hasPhoneUsageAccess) {
+            sleepViewModel.loadRecentPhoneSleepEstimate()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        sleepViewModel.syncPendingSleepRecords()
+    }
+
+    val context = LocalContext.current
+    val bedtimeWork by produceState<WorkInfo?>(initialValue = null) {
+        WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWorkFlow("daily_sleep_reminder_BEDTIME")
+            .collect { workList ->
+                value = workList.firstOrNull()
+            }
+    }
+    val appToast = LocalAppToast.current
+    val coroutineScope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
     val latestSleep = sleepRecords.firstOrNull()
+    val dailySleepTotals = sleepRecords.groupBy { it.date }.mapValues { (_, records) ->
+            records.sumOf { it.totalSleepMinutes }
+    }
+    val latestSleepDate = sleepRecords.maxOfOrNull { it.date }
+
+    val latestDaySleepRecords = sleepRecords.filter {
+        it.date == latestSleepDate
+    }
+
+    val latestDayTotalSleepMinutes = latestDaySleepRecords.sumOf {
+        it.totalSleepMinutes
+    }
+
+    val latestDaySleepGoalMinutes = latestDaySleepRecords
+        .filter { it.hasSleepGoal && it.sleepGoalMinutes > 0 }.maxOfOrNull { it.sleepGoalMinutes } ?: 0
+
+    val averageSleepMinutes = dailySleepTotals.values.takeIf { it.isNotEmpty() }?.average()?.toInt() ?: 0
+
+    val averageSleepText = if (averageSleepMinutes > 0) {
+        formatSleepDuration(averageSleepMinutes)
+    } else { "Not available" }
+
+    val averageBedtimeText = calculateAverageBedtime(sleepRecords)
+    val averageWakeupText= calculateAverageWakeUpTime(sleepRecords)
+    val bedtimeConsistencyText = calculateBedtimeConsistency(sleepRecords)
+    val bestSleepDay = dailySleepTotals.maxByOrNull { it.value }
+    val bestSleepDayText = bestSleepDay?.let { (date, minutes) ->
+        val formattedDate = runCatching {
+            java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("MMM d"))
+        }.getOrDefault(date)
+        "$formattedDate · ${formatSleepDuration(minutes)}"
+    } ?: "Not available"
+
+    val daysWithSleepGoal = sleepRecords
+        .filter { it.hasSleepGoal && it.sleepGoalMinutes > 0 }
+        .map { it.date }
+        .distinct()
+
+    val nightsMeetingGoal = daysWithSleepGoal.count { date ->
+        val dayRecords = sleepRecords.filter { it.date == date }
+
+        val totalSleep = dayRecords.sumOf {
+            it.totalSleepMinutes
+        }
+
+        val dailyGoal = dayRecords
+            .filter { it.hasSleepGoal && it.sleepGoalMinutes > 0 }
+            .maxOf { it.sleepGoalMinutes }
+
+        totalSleep >= dailyGoal
+    }
+
+    val sleepGoalSuccessPercentage =
+        if (daysWithSleepGoal.isNotEmpty()) {
+            (nightsMeetingGoal * 100) / daysWithSleepGoal.size
+        } else {
+            0
+    }
+
     var showAddSleepDialog by rememberSaveable { mutableStateOf(false) }
     var editingSleep by remember {mutableStateOf<SleepEntity?>(null)}
     val addSleepSheetState = rememberModalBottomSheetState(
@@ -125,8 +243,6 @@ fun SleepTrackScreen(
         initialHour = 7,
         initialMinute = 0
     )
-
-
     var sleepDate by rememberSaveable { mutableStateOf("") }
     var sleepBedtime by rememberSaveable { mutableStateOf("") }
     var sleepWakeUpTime by rememberSaveable { mutableStateOf("") }
@@ -141,25 +257,57 @@ fun SleepTrackScreen(
 
     var newSleepScore by rememberSaveable { mutableStateOf("82") }
     var newSleepGoal by rememberSaveable { mutableStateOf("480") }
-    val totalSleepText = latestSleep?.let {
-        formatSleepDuration(it.totalSleepMinutes)
-    } ?: "7h 12m"
+    val totalSleepText = if (latestDayTotalSleepMinutes > 0) {
+        formatSleepDuration(latestDayTotalSleepMinutes)
+    } else {
+        "Not available"
+    }
     val deepSleepText = latestSleep?.let {
-        formatSleepDuration(it.deepMinutes)
-    } ?: "1h 08m"
+        if (it.hasSleepStageData) {
+            formatSleepDuration(it.deepMinutes)
+        } else {
+            "Not available"
+        }
+    } ?: "Not available"
+
     val deepSleepPercentage = latestSleep?.let {
-        if (it.totalSleepMinutes > 0) {
+        if (it.hasSleepStageData && it.totalSleepMinutes > 0) {
             (it.deepMinutes * 100) / it.totalSleepMinutes
         } else {
-            0
+            null
         }
-    } ?: 15
-    val sleepScore = latestSleep?.sleepScore ?: 82
-    val sleepGoalText = latestSleep?.let {
-        formatSleepDuration(it.sleepGoalMinutes)
-    } ?: "8h 00m"
+    }
+
+    val sleepScore: Int? = latestSleep?.let {
+        if (it.hasSleepScore) it.sleepScore else null
+    }
+    val sleepGoalText = if (latestDaySleepGoalMinutes > 0) {
+        formatSleepDuration(latestDaySleepGoalMinutes)
+    } else {
+        "Not available"
+    }
+
     var selectedPeriod by rememberSaveable { mutableStateOf("Day") }
 
+    val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+            contract = sleepViewModel.requestSleepPermissionActivityContract()
+        ) { permissions ->
+            if (permissions.contains(sleepViewModel.sleepPermissions.first())) {
+                coroutineScope.launch {
+                    val endTime = Instant.now()
+                    val startTime = endTime.minus(30, ChronoUnit.DAYS)
+
+                    val records = sleepViewModel.readHealthConnectSleep(
+                        startTime,
+                        endTime
+                    )
+
+                    records.forEach { record ->
+                        sleepViewModel.importHealthConnectSleep(record)
+                    }
+                }
+            }
+        }
 
     LazyColumn(
         modifier = Modifier
@@ -170,12 +318,6 @@ fun SleepTrackScreen(
     ) {
       item{
           Column(verticalArrangement = Arrangement.spacedBy(18.dp)){
-              Text(
-                  text = "Sleep",
-                  style = MaterialTheme.typography.headlineMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = colorScheme.onBackground
-              )
               Button(
                   onClick = {
                       editingSleep = null
@@ -206,6 +348,126 @@ fun SleepTrackScreen(
 
                   Spacer(modifier = Modifier.width(8.dp))
                   Text("Add Sleep Record")}
+
+              SleepSessionTrackerCard(
+                  activeSleepSession = activeSleepSession, onStartSleep = { sleepViewModel.startSleep() },
+                  onWakeup = { sleepViewModel.wakeUp() }
+              )
+              SleepReminderCard(
+                  bedtimeEnabled = bedtimeReminderEnabled,
+                  bedtimeHour = bedtimeReminderHour,
+                  bedtimeMinute = bedtimeReminderMinute,
+                  wakeupMinute = wakeupReminderMinute,
+                  onBedtimeMinuteChange = sleepViewModel::setBedtimeReminderMinute,
+                  onWakeupMinuteChange = sleepViewModel::setWakeupReminderMinute,
+                  wakeupEnabled = wakeupReminderEnabled,
+                  wakeupHour = wakeupReminderHour,
+                  onBedtimeEnabledChange = sleepViewModel::setBedtimeReminderEnabled,
+                  onBedtimeHourChange = sleepViewModel::setBedtimeReminderHour,
+                  onWakeupEnabledChange = sleepViewModel::setWakeupReminderEnabled,
+                  onWakeupHourChange = sleepViewModel::setWakeupReminderHour
+              )
+/*              Text(
+                  text = "Bedtime Work Status: ${
+                      bedtimeWork?.state?.name ?: "Checking..."
+                  }",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+              )*/
+
+              if (!hasPhoneUsageAccess) {
+                  OutlinedButton(
+                      onClick = {
+                          usageAccessSettingsLauncher.launch(
+                              sleepViewModel.getPhoneUsageAccessSettingsIntent()
+                          )
+                      },
+                      modifier = Modifier.fillMaxWidth()
+                  ) {
+                      Icon(
+                          imageVector = Icons.Default.Settings,
+                          contentDescription = null
+                      )
+
+                      Spacer(modifier = Modifier.width(8.dp))
+
+                      Text("Enable Usage Access")
+                  }
+              } else {
+                  Text(
+                      text = "Phone activity access enabled",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = BrandOceanTeal
+                  )
+              }
+
+              if (hasPhoneUsageAccess) {
+                  Card(
+                      modifier = Modifier.fillMaxWidth(),
+                      shape = RoundedCornerShape(18.dp),
+                      colors = CardDefaults.cardColors(
+                          containerColor = MaterialTheme.colorScheme.surfaceVariant
+                      )
+                  ) {
+                      Column(
+                          modifier = Modifier.padding(18.dp),
+                          verticalArrangement = Arrangement.spacedBy(10.dp)
+                      ) {
+                          Text(
+                              text = "Phone Sleep Estimate",
+                              style = MaterialTheme.typography.titleMedium,
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          if (recentPhoneSleepEstimate != null) {
+                              val estimate = recentPhoneSleepEstimate!!
+
+                              val start = java.text.SimpleDateFormat(
+                                  "hh:mm a",
+                                  java.util.Locale.getDefault()
+                              ).format(java.util.Date(estimate.startTime))
+
+                              val end = java.text.SimpleDateFormat(
+                                  "hh:mm a",
+                                  java.util.Locale.getDefault()
+                              ).format(java.util.Date(estimate.endTime))
+
+                              val hours = estimate.durationMinutes / 60
+                              val minutes = estimate.durationMinutes % 60
+
+                              Text(
+                                  text = "$hours h $minutes min",
+                                  style = MaterialTheme.typography.headlineSmall,
+                                  fontWeight = FontWeight.Bold,
+                                  color = BrandOceanTeal
+                              )
+
+                              Text(
+                                  text = "$start – $end",
+                                  style = MaterialTheme.typography.bodyMedium
+                              )
+
+                              Text(
+                                  text = "A long phone screen-off period was detected.",
+                                  style = MaterialTheme.typography.bodySmall
+                              )
+                          } else {
+                              Text(
+                                  text = "No completed screen-off period of at least 3 hours was found in the last 24 hours.",
+                                  style = MaterialTheme.typography.bodyMedium
+                              )
+                          }
+
+                          Text(
+                              text = "This is only an estimate based on phone screen activity. It does not confirm sleep or measure sleep stages.",
+                              style = MaterialTheme.typography.bodySmall,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant
+                          )
+                      }
+                  }
+              }
+
+
               Row(
                   modifier = Modifier
                       .fillMaxWidth()
@@ -246,15 +508,28 @@ fun SleepTrackScreen(
           }
       }
 
+        if(sleepViewModel.isHealthConnectAvailable()){
+            item{
+                Button(
+                    onClick = {
+                        healthConnectPermissionLauncher.launch(
+                            sleepViewModel.sleepPermissions + sleepViewModel.sleepWritePermissions
+                        )
+                    }, modifier = Modifier.fillMaxWidth()
+                ) { Text("Import Sleep from Health Connect")}
+            }
+        }
+
         item {
             Column(
-                modifier = Modifier.fillMaxWidth()
-                    .clickable{onSleepDetailClick()},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSleepDetailClick() },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ){
-                SleepScoreRing(totalSleepMinutes = latestSleep?.totalSleepMinutes ?: 432,
-                    goalMinutes = latestSleep?.sleepGoalMinutes ?: 480,
+                SleepScoreRing(totalSleepMinutes = latestDayTotalSleepMinutes,
+                    goalMinutes = latestDaySleepGoalMinutes,
                     sleepScore = sleepScore)
 
                 Row(
@@ -271,7 +546,17 @@ fun SleepTrackScreen(
                                 .background(BrandOceanTeal, CircleShape)
                         )
                         Text(
-                            text = "Time asleep 96%",
+                            text = if (
+                                latestDaySleepGoalMinutes > 0 &&
+                                latestDayTotalSleepMinutes > 0
+                            ) {
+                                "Time asleep ${
+                                    (latestDayTotalSleepMinutes * 100) /
+                                            latestDaySleepGoalMinutes
+                                }%"
+                            } else {
+                                "Time asleep —"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -286,7 +571,7 @@ fun SleepTrackScreen(
                                 .background(BrandCoral, CircleShape)
                         )
                         Text(
-                            text = "Quality $sleepScore",
+                            text = sleepScore?.let { "Quality: $it" } ?: "Quality: Not available",
                             style = MaterialTheme.typography.labelSmall,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -309,29 +594,216 @@ fun SleepTrackScreen(
                 SleepSummaryCard(
                     title = "Time Asleep",
                     value = totalSleepText,
-                    subtitle = "of $sleepGoalText goal",
+                    subtitle = if (latestDaySleepGoalMinutes > 0) {
+                        "of $sleepGoalText goal"
+                    } else {
+                        "Sleep goal unavailable"
+                    },
                     modifier = Modifier.weight(1f)
                 )
 
                 SleepSummaryCard(
                     title = "Deep Sleep",
                     value = deepSleepText,
-                    subtitle = "$deepSleepPercentage of total",
+                    subtitle = deepSleepPercentage?.let {
+                        "$it% of total"
+                    } ?: "Not available",
                     modifier = Modifier.weight(1f)
                 )
             }
         }
+        item{
+            Spacer(modifier = Modifier.height(2.dp))
+            if (latestDaySleepGoalMinutes > 0) {
+                SleepGoalProgress(
+                    totalSleepMinutes = latestDayTotalSleepMinutes,
+                    goalMinutes = latestDaySleepGoalMinutes
+                )
+            } else {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = colorScheme.surface
+                    )
+                ){
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ){
+                        Text(
+                            text = "Sleep Goal",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
 
-        item{ Spacer(modifier = Modifier.height(2.dp))
-            SleepGoalProgress(    totalSleepMinutes = latestSleep?.totalSleepMinutes ?: 432,
-                goalMinutes = latestSleep?.sleepGoalMinutes ?: 480
-            )}
+                        Text(
+                            text = "Sleep goal information is not available for this record.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        item{
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Sleep Statistics",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = "Average daily sleep",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = averageSleepText,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandOceanTeal
+                    )
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Average bedtime",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+
+                        Text(
+                            text = averageBedtimeText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Average wake-up",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+
+                        Text(
+                            text = averageWakeupText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Bedtime consistency",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+
+                        Text(
+                            text = bedtimeConsistencyText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Text(
+                        text = "Based on ${dailySleepTotals.size} recorded days",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
 
         item {
-            SleepStagesTimeline(awakeMinutes = latestSleep?.awakeMinutes ?: 24,
-                remMinutes = latestSleep?.remMinutes ?: 94,
-                lightMinutes = latestSleep?.lightMinutes ?: 270,
-                deepMinutes = latestSleep?.deepMinutes ?: 68)
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Sleep Insights",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = "Best sleep day",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = bestSleepDayText,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = "Sleep goal achievement",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = if (daysWithSleepGoal.isNotEmpty()) {
+                            "$sleepGoalSuccessPercentage% of recorded days"
+                        } else {
+                            "Not available"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = BrandOceanTeal
+                    )
+
+                    Text(
+                        text = "$nightsMeetingGoal out of ${daysWithSleepGoal.size} days reached your sleep goal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        item {
+            SleepStagesTimeline(
+                awakeMinutes = latestSleep?.awakeMinutes ?: 0,
+                remMinutes = latestSleep?.remMinutes ?: 0,
+                lightMinutes = latestSleep?.lightMinutes ?: 0,
+                deepMinutes = latestSleep?.deepMinutes ?: 0,
+                hasStageData = latestSleep?.hasSleepStageData == true
+            )
         }
 
         if(selectedPeriod != "Day"){
@@ -421,7 +893,6 @@ fun SleepTrackScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
@@ -952,7 +1423,7 @@ fun SleepSummaryCard(title:String, value:String, subtitle: String,modifier: Modi
 
 }
 @Composable
-fun SleepStagesTimeline(awakeMinutes:Int, remMinutes:Int, lightMinutes:Int, deepMinutes:Int) {
+fun SleepStagesTimeline(awakeMinutes:Int, remMinutes:Int, lightMinutes:Int, deepMinutes:Int, hasStageData:Boolean = true) {
     val stages = listOf(
         Triple("Awake", awakeMinutes, BrandCoral),
         Triple("REM", remMinutes, BrandMint),
@@ -961,6 +1432,35 @@ fun SleepStagesTimeline(awakeMinutes:Int, remMinutes:Int, lightMinutes:Int, deep
     )
     val colorScheme = MaterialTheme.colorScheme
 
+    if (!hasStageData) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = colorScheme.surface
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Sleep Stages",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "Sleep-stage information is not available for this record.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -1069,11 +1569,11 @@ private fun WeeklySleepChart(selectedPeriod:String,sleepRecords: List<SleepEntit
             val dates = (0..6).map { today.minusDays((6 - it).toLong()) }
 
             val hours = dates.map { date ->
-                val record = sleepRecords.firstOrNull {
-                    it.date == date.toString()
-                }
+                val dailySleepMinutes = sleepRecords
+                    .filter { it.date == date.toString() }
+                    .sumOf { it.totalSleepMinutes }
 
-                (record?.totalSleepMinutes ?: 0) / 60f
+                dailySleepMinutes / 60f
             }
 
             val dayLabels = dates.map {
@@ -1102,8 +1602,15 @@ private fun WeeklySleepChart(selectedPeriod:String,sleepRecords: List<SleepEntit
                             recordDate.year == today.year
                 }
 
-                if (records.isNotEmpty()) {
-                    records.map { it.totalSleepMinutes }.average().toFloat() / 60f
+                val dailyTotals = records
+                    .groupBy { it.date }
+                    .values
+                    .map { dayRecords ->
+                        dayRecords.sumOf { it.totalSleepMinutes }
+                    }
+
+                if (dailyTotals.isNotEmpty()) {
+                    dailyTotals.average().toFloat() / 60f
                 } else {
                     0f
                 }
@@ -1121,8 +1628,15 @@ private fun WeeklySleepChart(selectedPeriod:String,sleepRecords: List<SleepEntit
                             recordDate.monthValue == month
                 }
 
-                if (records.isNotEmpty()) {
-                    records.map { it.totalSleepMinutes }.average().toFloat() / 60f
+                val dailyTotals = records
+                    .groupBy { it.date }
+                    .values
+                    .map { dayRecords ->
+                        dayRecords.sumOf { it.totalSleepMinutes }
+                    }
+
+                if (dailyTotals.isNotEmpty()) {
+                    dailyTotals.average().toFloat() / 60f
                 } else {
                     0f
                 }
@@ -1139,12 +1653,8 @@ private fun WeeklySleepChart(selectedPeriod:String,sleepRecords: List<SleepEntit
         }
 
         else -> {
-            val record = sleepRecords.firstOrNull {
-                it.date == today.toString()
-            }
-
-            listOf((record?.totalSleepMinutes ?: 0) / 60f) to
-                    listOf("Today")
+            val dailyTotal = sleepRecords.filter { it.date == today.toString() }.sumOf { it.totalSleepMinutes }
+            listOf(dailyTotal / 60f) to listOf("Today")
         }
     }
     val recordedSleepHours = sleepHours.filter { it > 0f }
@@ -1245,14 +1755,14 @@ private fun WeeklySleepChart(selectedPeriod:String,sleepRecords: List<SleepEntit
     }
 }
 @Composable
-private fun SleepScoreRing(totalSleepMinutes: Int, goalMinutes: Int, sleepScore:Int){
-    val timeProgress = if (goalMinutes > 0) {
+private fun SleepScoreRing(totalSleepMinutes: Int, goalMinutes: Int, sleepScore:Int?){
+    val timeProgress = if (goalMinutes > 0 && totalSleepMinutes > 0) {
         (totalSleepMinutes.toFloat() / goalMinutes).coerceIn(0f, 1f)
     } else {
         0f
     }
 
-    val scoreProgress = (sleepScore.coerceIn(0, 100)) / 100f
+    val scoreProgress = (sleepScore?.coerceIn(0, 100) ?: 0) / 100f
 
     Box(
         modifier = Modifier.size(230.dp),
@@ -1309,28 +1819,31 @@ private fun SleepScoreRing(totalSleepMinutes: Int, goalMinutes: Int, sleepScore:
             )
 
             // Inner progress: sleep quality
-            drawArc(
-                color = BrandCoral,
-                startAngle = -90f,
-                sweepAngle = 360f * scoreProgress,
-                useCenter = false,
-                topLeft = Offset(36.dp.toPx(), 36.dp.toPx()),
-                size = Size(
-                    size.width - 72.dp.toPx(),
-                    size.height - 72.dp.toPx()
-                ),
-                style = Stroke(
-                    width = innerStroke,
-                    cap = StrokeCap.Round
+            if (sleepScore != null){
+                drawArc(
+                    color = BrandCoral,
+                    startAngle = -90f,
+                    sweepAngle = 360f * scoreProgress,
+                    useCenter = false,
+                    topLeft = Offset(36.dp.toPx(), 36.dp.toPx()),
+                    size = Size(
+                        size.width - 72.dp.toPx(),
+                        size.height - 72.dp.toPx()
+                    ),
+                    style = Stroke(
+                        width = innerStroke,
+                        cap = StrokeCap.Round
+                    )
                 )
-            )
+
+            }
         }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = sleepScore.toString(),
+                text = sleepScore?.toString() ?: "N/A",
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onBackground
@@ -1344,6 +1857,7 @@ private fun SleepScoreRing(totalSleepMinutes: Int, goalMinutes: Int, sleepScore:
         }
     }
 }
+
 @Composable
 fun SleepGoalProgress(totalSleepMinutes:Int, goalMinutes:Int){
     val colorScheme = MaterialTheme.colorScheme
@@ -1481,8 +1995,7 @@ fun SleepHistorySection(sleepRecords: List<SleepEntity>,onDelete:(Int)-> Unit, o
                         )
 
                         Text(
-                            text = "Score: ${sleep.sleepScore}  •  " +
-                                    "${sleep.bedtime} - ${sleep.wakeUpTime}",
+                            text = "Score: ${if (sleep.hasSleepScore) sleep.sleepScore else "N/A"} • ${sleep.bedtime} - ${sleep.wakeUpTime}",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -1490,14 +2003,16 @@ fun SleepHistorySection(sleepRecords: List<SleepEntity>,onDelete:(Int)-> Unit, o
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
-                            Text(
-                                text = "Edit",
-                                modifier = Modifier.clickable {
-                                    onEdit(sleep)
-                                },
-                                color = BrandOceanTeal,
-                                fontWeight = FontWeight.Bold
-                            )
+                            if(sleep.source == "MANUAL"){
+                                Text(
+                                    text = "Edit",
+                                    modifier = Modifier.clickable {
+                                        onEdit(sleep)
+                                    },
+                                    color = BrandOceanTeal,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
 
                             Text(
                                 text = "Delete",
@@ -1572,6 +2087,186 @@ fun TimePickerDialog(onCancel:()-> Unit, onConfirm:()-> Unit, content:@Composabl
     )
 }
 
+
+@Composable
+fun SleepReminderCard(
+    bedtimeEnabled: Boolean,
+    bedtimeHour: Int,
+    wakeupEnabled: Boolean,
+    bedtimeMinute: Int,
+    wakeupMinute: Int,
+    onBedtimeMinuteChange: (Int) -> Unit,
+    onWakeupMinuteChange: (Int) -> Unit,
+    wakeupHour: Int,
+    onBedtimeEnabledChange: (Boolean) -> Unit,
+    onBedtimeHourChange: (Int) -> Unit,
+    onWakeupEnabledChange: (Boolean) -> Unit,
+    onWakeupHourChange: (Int) -> Unit
+) {
+    val context = LocalContext.current
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Sleep Reminders",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            SleepReminderRow(
+                context = context,
+                title = "Bedtime Reminder",
+                enabled = bedtimeEnabled,
+                hour = bedtimeHour,
+                minute = bedtimeMinute,
+                onEnabledChange = onBedtimeEnabledChange,
+                onHourChange = onBedtimeHourChange,
+                onMinuteChange = onBedtimeMinuteChange
+            )
+
+            HorizontalDivider()
+
+            SleepReminderRow(
+                context = context,
+                title = "Wake-up Reminder",
+                enabled = wakeupEnabled,
+                hour = wakeupHour,
+                minute = wakeupMinute,
+                onEnabledChange = onWakeupEnabledChange,
+                onHourChange = onWakeupHourChange,
+                onMinuteChange = onWakeupMinuteChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun SleepReminderRow(
+    context: Context,
+    title: String,
+    enabled: Boolean,
+    hour: Int,
+    minute: Int,
+    onMinuteChange: (Int) -> Unit,
+    onEnabledChange: (Boolean) -> Unit,
+    onHourChange: (Int) -> Unit
+) {
+    val displayTime = remember(hour,minute) {
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+        }
+
+        SimpleDateFormat("hh:mm a", Locale.getDefault())
+            .format(calendar.time)
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            Switch(
+                checked = enabled,
+                onCheckedChange = onEnabledChange
+            )
+        }
+
+        OutlinedButton(
+            onClick = {
+                android.app.TimePickerDialog(
+                    context,
+                    { _, selectedHour, selectedMinute ->
+                        onMinuteChange(selectedMinute)
+                        onHourChange(selectedHour)
+                    },
+                    hour,
+                    0,
+                    false
+                ).show()
+            },
+            enabled = enabled
+        ) {
+            Text("Change time: $displayTime")
+        }
+    }
+}
+
+@Composable
+fun SleepSessionTrackerCard(activeSleepSession: ActiveSleepSessionEntity?,
+                            onStartSleep:()-> Unit, onWakeup:()-> Unit){
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (activeSleepSession == null)
+                    "Sleep Tracker"
+                else
+                    "Sleep Session Active",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = if (activeSleepSession == null)
+                    "Ready for bed? Start tracking when you go to sleep."
+                else
+                    "Started at ${
+                        java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault())
+                            .format(java.util.Date(activeSleepSession.startTime))
+                    }. Tap below when you wake up.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Button(
+                onClick = {
+                    if (activeSleepSession == null) {
+                        onStartSleep()
+                    } else {
+                        onWakeup()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BrandDeepTeal
+                )
+            ) {
+                Text(
+                    text = if (activeSleepSession == null)
+                        "Start Sleep"
+                    else
+                        "Wake Up"
+                )
+            }
+        }
+    }
+}
+
+
 fun formatSleepDuration(minutes:Int):String{
     val hours = minutes / 60
     val remainingMinutes = minutes % 60
@@ -1601,5 +2296,144 @@ fun formatSleepDate(date: String): String {
         )
     } catch (e: Exception) {
         date
+    }
+}
+
+
+private fun calculateAverageBedtime(
+    sleepRecords: List<SleepEntity>
+): String {
+    val bedtimes = sleepRecords
+        .groupBy { it.date }
+        .values
+        .mapNotNull { dayRecords ->
+            val mainSleep = dayRecords.maxByOrNull {
+                it.totalSleepMinutes
+            } ?: return@mapNotNull null
+
+            runCatching {
+                java.time.LocalTime.parse(mainSleep.bedtime)
+                    .toSecondOfDay() / 60
+            }.getOrNull()
+        }
+
+    if (bedtimes.isEmpty()) return "Not available"
+
+    val angles = bedtimes.map {
+        it * 2.0 * Math.PI / 1440.0
+    }
+
+    val sinAverage = angles.map { Math.sin(it) }.average()
+    val cosAverage = angles.map { Math.cos(it) }.average()
+
+    var averageAngle = Math.atan2(sinAverage, cosAverage)
+
+    if (averageAngle < 0) {
+        averageAngle += 2.0 * Math.PI
+    }
+
+    val averageMinutes =
+        (averageAngle * 1440.0 / (2.0 * Math.PI)).toInt() % 1440
+
+    val time = java.time.LocalTime.of(
+        averageMinutes / 60,
+        averageMinutes % 60
+    )
+
+    return time.format(
+        java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+    )
+}
+
+private fun calculateAverageWakeUpTime(
+    sleepRecords: List<SleepEntity>
+): String {
+    val wakeUpTimes = sleepRecords
+        .groupBy { it.date }
+        .values
+        .mapNotNull { dayRecords ->
+            val mainSleep = dayRecords.maxByOrNull {
+                it.totalSleepMinutes
+            } ?: return@mapNotNull null
+
+            runCatching {
+                java.time.LocalTime.parse(mainSleep.wakeUpTime)
+                    .toSecondOfDay() / 60
+            }.getOrNull()
+        }
+
+    if (wakeUpTimes.isEmpty()) return "Not available"
+
+    val angles = wakeUpTimes.map {
+        it * 2.0 * Math.PI / 1440.0
+    }
+
+    val sinAverage = angles.map { Math.sin(it) }.average()
+    val cosAverage = angles.map { Math.cos(it) }.average()
+
+    var averageAngle = Math.atan2(sinAverage, cosAverage)
+
+    if (averageAngle < 0) {
+        averageAngle += 2.0 * Math.PI
+    }
+
+    val averageMinutes =
+        (averageAngle * 1440.0 / (2.0 * Math.PI)).toInt() % 1440
+
+    val time = java.time.LocalTime.of(
+        averageMinutes / 60,
+        averageMinutes % 60
+    )
+
+    return time.format(
+        java.time.format.DateTimeFormatter.ofPattern("hh:mm a")
+    )
+}
+
+private fun calculateBedtimeConsistency(
+    sleepRecords: List<SleepEntity>
+): String {
+    val bedtimes = sleepRecords
+        .groupBy { it.date }
+        .values
+        .mapNotNull { dayRecords ->
+            val mainSleep = dayRecords.maxByOrNull {
+                it.totalSleepMinutes
+            } ?: return@mapNotNull null
+
+            runCatching {
+                java.time.LocalTime.parse(mainSleep.bedtime)
+                    .toSecondOfDay() / 60
+            }.getOrNull()
+        }
+
+    if (bedtimes.size < 2) return "Not enough data"
+
+    val angles = bedtimes.map {
+        it * 2.0 * Math.PI / 1440.0
+    }
+
+    val sinAverage = angles.map { Math.sin(it) }.average()
+    val cosAverage = angles.map { Math.cos(it) }.average()
+
+    val averageAngle = Math.atan2(sinAverage, cosAverage)
+
+    val deviations = angles.map { angle ->
+        var difference = angle - averageAngle
+
+        while (difference > Math.PI) difference -= 2.0 * Math.PI
+        while (difference < -Math.PI) difference += 2.0 * Math.PI
+
+        difference * 1440.0 / (2.0 * Math.PI)
+    }
+
+    val standardDeviation = kotlin.math.sqrt(
+        deviations.map { it * it }.average()
+    )
+
+    return when {
+        standardDeviation <= 30 -> "Very consistent"
+        standardDeviation <= 60 -> "Fairly consistent"
+        else -> "Irregular"
     }
 }

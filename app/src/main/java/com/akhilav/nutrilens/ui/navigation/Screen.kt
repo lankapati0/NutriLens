@@ -2,7 +2,19 @@ package com.akhilav.nutrilens.ui.navigation
 
 sealed class Screen(val route:String){
     data object Auth : Screen("auth")
+    data object PhoneAuth : Screen("phone_auth")
+    data object EmailAuth : Screen("email_auth")
+    data object Startup : Screen("startup")
+    object Onboarding : Screen("onboarding")
+    object PersonalInfo : Screen("personal_info")
+    object GenderSelection : Screen("gender_selection")
+    object HeightSelection : Screen("height_selection")
+    object WeightSelection : Screen("weight_selection")
+    object ActivityLevel: Screen("activity_level")
+    object Review : Screen("review")
+
     data object Home : Screen("home")
+    data object DailyWellness: Screen("daily_wellness")
     data object Scanner : Screen("scanner")
     data object Tracker : Screen("tracker")
     data object Analytics : Screen("analytics")
@@ -22,6 +34,12 @@ sealed class Screen(val route:String){
     data object Reports : Screen("reports")
     data object Settings : Screen("settings")
     data object WeightTracker : Screen("weight_track")
+    data object BodyComposition : Screen("body_composition")
+    data object BodyCompositionHistory : Screen("body_composition_history/{measurementType}"){
+        fun createRoute(measurementType:String):String{
+            return "body_composition_history/$measurementType"
+        }
+    }
     data object FastingTracker : Screen("fasting")
     data object TrackDiet : Screen("track_diet")
     data object WeightDetail : Screen("weight_detail")
@@ -30,6 +48,14 @@ sealed class Screen(val route:String){
     data object HistoryDetail : Screen("history_detail")
     data object MealPlannerDetail : Screen("meal_planner_detail")
     data object FitnessGoals: Screen("fitness_goals")
+    data object WeightLoss : Screen("weight_loss")
+    data object WeightGain : Screen("weight_gain")
+    data object DailySteps : Screen("daily_steps")
+    data object WorkoutSessions : Screen("workout_sessions")
+    data object RunningDistance : Screen("running_distance")
+    data object RunningDashboard : Screen("running_dashboard")
+    data object ActiveRunning : Screen("active_running")
+    data object ActiveMinutes : Screen("active_minutes")
     data object HealthReports: Screen("health_reports")
     data object DailyChallenges: Screen("daily_challenges")
     data object ActivityHistory: Screen("activity_history")

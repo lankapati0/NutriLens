@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import coil3.Bitmap
 import com.akhilav.nutrilens.data.local.datastore.NutritionPreferences
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
-import com.akhilav.nutrilens.data.repository.FoodConsumptionRepository
-import com.akhilav.nutrilens.data.repository.ReportExportManager
-import com.akhilav.nutrilens.data.repository.WaterIntakeRepository
+import com.akhilav.nutrilens.data.repository.local.FoodConsumptionRepository
+import com.akhilav.nutrilens.data.repository.local.ReportExportManager
+import com.akhilav.nutrilens.data.repository.local.WaterIntakeRepository
 import com.akhilav.nutrilens.utils.ReportChartRenderer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers

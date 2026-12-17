@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.NutriLens" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Android system splash screen -->
+    <style name="Theme.NutriLens" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#126B68</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/nutrilens_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.NutriLens.App</item>
+    </style>
+
+    <!-- Normal application theme -->
+    <style name="Theme.NutriLens.App"
+        parent="android:Theme.Material.Light.NoActionBar" />
+
 </resources>

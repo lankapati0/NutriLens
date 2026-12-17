@@ -1,6 +1,8 @@
  package com.akhilav.nutrilens.ui.screens.waterTracker
 
 import android.annotation.SuppressLint
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,15 +42,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -58,6 +66,7 @@ import com.akhilav.nutrilens.ui.theme.BrandDeepTeal
 import com.akhilav.nutrilens.ui.theme.BrandOceanTeal
 import com.akhilav.nutrilens.ui.component.GlassCard
 import com.akhilav.nutrilens.viewmodels.watertracker.WaterTrackerViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -83,241 +92,359 @@ import java.util.Locale
      } else {
          0f
      }
+     val context = LocalContext.current
+     val scope = rememberCoroutineScope()
+     var grantedHydrationPermissions by remember { mutableStateOf<Set<String>>(emptySet())
+     }
+     val isHealthConnectAvailable by viewmodel.isHealthConnectAvailable.collectAsState()
+     val permissionLauncher = rememberLauncherForActivityResult(
+         contract = viewmodel.healthConnectPermissionContract()
+     ) { grantedPermissions ->
+         scope.launch {
+             grantedHydrationPermissions = viewmodel.getGrantedHydrationPermissions()
+             val grantedReadPermissions = grantedPermissions.intersect(viewmodel.hydrationReadPermission)
 
-     Column(
+             if(grantedHydrationPermissions.containsAll(viewmodel.hydrationWritePermission)){
+                 viewmodel.retryPendingWaterDeletions()
+                 viewmodel.retryPendingWaterEntries()
+             }
+             if (grantedReadPermissions.isNotEmpty()) {
+                 viewmodel.syncHydrationFromHealthConnect()
+             }
+         }
+     }
+
+     LaunchedEffect(Unit) {
+         viewmodel.refreshHydrationPermissions()
+         grantedHydrationPermissions = viewmodel.getGrantedHydrationPermissions()
+         if(grantedHydrationPermissions.containsAll(viewmodel.hydrationReadPermission)){
+            viewmodel.syncHydrationFromHealthConnect()
+        }
+         if(grantedHydrationPermissions.containsAll(viewmodel.hydrationReadPermission)){
+             viewmodel.syncHydrationFromHealthConnect()
+         }
+         viewmodel.retryPendingWaterEntries()
+     }
+
+     val allHydrationPermissions = viewmodel.hydrationReadPermission + viewmodel.hydrationWritePermission
+
+     val connectionStatus = when {
+         !isHealthConnectAvailable -> "Health Connect unavailable"
+         grantedHydrationPermissions.isEmpty() -> "Not connected"
+         grantedHydrationPermissions.containsAll(allHydrationPermissions) -> "Connected"
+         else -> "Partially connected"
+     }
+     val isHydrationSyncing by viewmodel.isHydrationSyncing.collectAsState()
+     val hasHydrationReadPermission by viewmodel.hasHydrationReadPermission.collectAsState()
+
+
+     LazyColumn(
          modifier = Modifier
              .fillMaxSize()
-             .verticalScroll(rememberScrollState())
              .padding(16.dp),
          verticalArrangement = Arrangement.spacedBy(16.dp)
      ) {
 
-         Text(
-             text = "Water Tracker",
-             style = MaterialTheme.typography.headlineMedium,
-             color = MaterialTheme.colorScheme.onBackground
-         )
-
-         // Daily Water Progress
-         GlassCard(modifier = Modifier.fillMaxWidth()) {
-             Row(
-                 modifier = Modifier
-                     .fillMaxWidth()
-                     .padding(20.dp),
-                 verticalAlignment = Alignment.CenterVertically,
-                 horizontalArrangement = Arrangement.spacedBy(20.dp)
+         // Health Connect
+         item {
+             GlassCard(
+                 modifier = Modifier.fillMaxWidth()
              ) {
-                 WaterBottleProgress(progress = progress)
-
                  Column(
-                     modifier = Modifier.weight(1f),
-                     verticalArrangement = Arrangement.spacedBy(10.dp)
+                     modifier = Modifier.padding(16.dp)
                  ) {
                      Text(
-                         text = "Today's Water Intake",
+                         text = "Health Connect",
                          style = MaterialTheme.typography.titleMedium
                      )
 
                      Text(
-                         text = "$totalWater ml",
-                         style = MaterialTheme.typography.headlineMedium,
-                         fontWeight = FontWeight.Bold,
-                         color = BrandOceanTeal
-                     )
-
-                     Text(
-                         text = "Daily goal: $dailyGoal ml",
+                         text = connectionStatus,
                          style = MaterialTheme.typography.bodyMedium
                      )
 
-                     LinearProgressIndicator(
-                         progress = { progress },
-                         modifier = Modifier
-                             .fillMaxWidth()
-                             .height(8.dp)
-                             .clip(CircleShape),
-                         color = BrandOceanTeal,
-                         trackColor = MaterialTheme.colorScheme.surfaceVariant
-                     )
+                     Spacer(modifier = Modifier.height(12.dp))
 
-                     Text(
-                         text = "${(progress * 100).toInt()}% completed",
-                         style = MaterialTheme.typography.labelMedium
-                     )
-                     Text(
-                         text = when {
-                             progress >= 1f -> "Daily water goal achieved! 🎉"
-                             progress >= 0.75f -> "Almost there! Keep it up! 💧"
-                             progress >= 0.5f -> "You're halfway to your goal! 🌊"
-                             progress >= 0.25f -> "Great start! Keep drinking water. 💧"
-                             else -> "Stay hydrated. Every glass counts! 💙"
+                     Button(
+                         onClick = {
+                             permissionLauncher.launch(
+                                 viewmodel.hydrationReadPermission +
+                                         viewmodel.hydrationWritePermission
+                             )
                          },
-                         style = MaterialTheme.typography.bodySmall,
-                         color = BrandOceanTeal,
-                         fontWeight = FontWeight.Medium
-                     )
-                     TextButton(
-                         onClick = { showGoalDialog = true }
+                         enabled = isHealthConnectAvailable
                      ) {
-                         Text("Edit Daily Goal")
+                         Text(
+                             if (grantedHydrationPermissions.containsAll(allHydrationPermissions)) {
+                                 "Manage Connection"
+                             } else {
+                                 "Connect Health Connect"
+                             }
+                         )
+                     }
+
+                     if (hasHydrationReadPermission) {
+                         OutlinedButton(
+                             onClick = {
+                                 viewmodel.syncHydrationFromHealthConnect()
+                             },
+                             enabled = !isHydrationSyncing
+                         ) {
+                             Text(
+                                 if (isHydrationSyncing) {
+                                     "Syncing..."
+                                 } else {
+                                     "Sync Water Data"
+                                 }
+                             )
+                         }
                      }
                  }
              }
          }
 
-         WeeklyWaterChart(weeklyEntries,dailyGoal)
-         OutlinedButton(
-             onClick = onViewDetail,
-             modifier = Modifier.fillMaxWidth(),
-             shape = RoundedCornerShape(16.dp)
-         ) {
-             Icon(
-                 imageVector = Icons.Outlined.Analytics,
-                 contentDescription = null
-             )
-
-             Spacer(modifier = Modifier.width(8.dp))
-
-             Text("View Water Insights")
-         }
-         // Add Water
-         Text(
-             text = "Add Water",
-             style = MaterialTheme.typography.titleLarge,
-             color = MaterialTheme.colorScheme.onBackground
-         )
-
-
-         GlassCard(modifier = Modifier.fillMaxWidth()) {
-             Column(
-                 modifier = Modifier
-                     .fillMaxWidth()
-                     .padding(16.dp),
-                 verticalArrangement = Arrangement.spacedBy(16.dp)
-             ) {
-                 Text(
-                     text = "Add Water",
-                     style = MaterialTheme.typography.titleMedium,
-                     fontWeight = FontWeight.Bold
-                 )
-
+         // Daily Water Progress
+         item {
+             GlassCard(modifier = Modifier.fillMaxWidth()) {
                  Row(
-                     modifier = Modifier.fillMaxWidth(),
-                     horizontalArrangement = Arrangement.spacedBy(10.dp)
-                 ) {
-                     listOf(150, 250, 500).forEach { amount ->
-                         Surface(
-                             onClick = {
-                                 viewmodel.addWater(amount)
-                             },
-                             modifier = Modifier.weight(1f),
-                             shape = RoundedCornerShape(16.dp),
-                             color = BrandOceanTeal.copy(alpha = 0.12f),
-                             border = BorderStroke(
-                                 1.dp,
-                                 BrandOceanTeal.copy(alpha = 0.35f)
-                             )
-                         ) {
-                             Column(
-                                 modifier = Modifier.padding(vertical = 16.dp),
-                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                 verticalArrangement = Arrangement.spacedBy(6.dp)
-                             ) {
-                                 Icon(
-                                     imageVector = Icons.Outlined.WaterDrop,
-                                     contentDescription = null,
-                                     tint = BrandOceanTeal
-                                 )
-
-                                 Text(
-                                     text = "${amount} ml",
-                                     fontWeight = FontWeight.Bold,
-                                     color = BrandOceanTeal
-                                 )
-                             }
-                         }
-                     }
-                 }
-
-                 OutlinedTextField(
-                     value = customAmount,
-                     onValueChange = { customAmount = it },
-                     label = { Text("Custom amount (ml)") },
-                     leadingIcon = {
-                         Icon(
-                             Icons.Outlined.WaterDrop,
-                             contentDescription = null,
-                             tint = BrandOceanTeal
-                         )
-                     },
-                     keyboardOptions = KeyboardOptions(
-                         keyboardType = KeyboardType.Number
-                     ),
-                     modifier = Modifier.fillMaxWidth(),
-                     singleLine = true,
-                     shape = RoundedCornerShape(16.dp)
-                 )
-
-                 Button(
-                     onClick = {
-                         customAmount.toIntOrNull()?.let { amount ->
-                             if (amount > 0) {
-                                 viewmodel.addWater(amount)
-                                 customAmount = ""
-                             }
-                         }
-                     },
                      modifier = Modifier
                          .fillMaxWidth()
-                         .height(52.dp),
-                     enabled = (customAmount.toIntOrNull() ?: 0) > 0,
-                     shape = RoundedCornerShape(16.dp),
-                     colors = ButtonDefaults.buttonColors(
-                         containerColor = BrandOceanTeal,
-                         contentColor = Color.White
-                     )
+                         .padding(20.dp),
+                     verticalAlignment = Alignment.CenterVertically,
+                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                  ) {
-                     Text(
-                         text = "Add Custom Water",
-                         fontWeight = FontWeight.SemiBold
-                     )
+                     WaterBottleProgress(progress = progress)
+
+                     Column(
+                         modifier = Modifier.weight(1f),
+                         verticalArrangement = Arrangement.spacedBy(10.dp)
+                     ) {
+                         Text(
+                             text = "Today's Water Intake",
+                             style = MaterialTheme.typography.titleMedium
+                         )
+
+                         Text(
+                             text = "$totalWater ml",
+                             style = MaterialTheme.typography.headlineMedium,
+                             fontWeight = FontWeight.Bold,
+                             color = BrandOceanTeal
+                         )
+
+                         Text(
+                             text = "Daily goal: $dailyGoal ml",
+                             style = MaterialTheme.typography.bodyMedium
+                         )
+
+                         LinearProgressIndicator(
+                             progress = { progress },
+                             modifier = Modifier
+                                 .fillMaxWidth()
+                                 .height(8.dp)
+                                 .clip(CircleShape),
+                             color = BrandOceanTeal,
+                             trackColor = MaterialTheme.colorScheme.surfaceVariant
+                         )
+
+                         Text(
+                             text = "${(progress * 100).toInt()}% completed",
+                             style = MaterialTheme.typography.labelMedium
+                         )
+
+                         Text(
+                             text = when {
+                                 progress >= 1f -> "Daily water goal achieved! 🎉"
+                                 progress >= 0.75f -> "Almost there! Keep it up! 💧"
+                                 progress >= 0.5f -> "You're halfway to your goal! 🌊"
+                                 progress >= 0.25f -> "Great start! Keep drinking water. 💧"
+                                 else -> "Stay hydrated. Every glass counts! 💙"
+                             },
+                             style = MaterialTheme.typography.bodySmall,
+                             color = BrandOceanTeal,
+                             fontWeight = FontWeight.Medium
+                         )
+
+                         TextButton(
+                             onClick = { showGoalDialog = true }
+                         ) {
+                             Text("Edit Daily Goal")
+                         }
+                     }
                  }
              }
          }
 
+         // Weekly Chart
+         item {
+             WeeklyWaterChart(weeklyEntries, dailyGoal)
+         }
 
-         // Today's History
-         Text(
-             text = "Today's History",
-             style = MaterialTheme.typography.titleLarge,
-             color = MaterialTheme.colorScheme.onBackground
-         )
+         // Insights
+         item {
+             OutlinedButton(
+                 onClick = onViewDetail,
+                 modifier = Modifier.fillMaxWidth(),
+                 shape = RoundedCornerShape(16.dp)
+             ) {
+                 Icon(
+                     imageVector = Icons.Outlined.Analytics,
+                     contentDescription = null
+                 )
 
-         if (waterEntries.isEmpty()) {
+                 Spacer(modifier = Modifier.width(8.dp))
+
+                 Text("View Water Insights")
+             }
+         }
+
+         // Add Water Heading
+         item {
+             Text(
+                 text = "Add Water",
+                 style = MaterialTheme.typography.titleLarge,
+                 color = MaterialTheme.colorScheme.onBackground
+             )
+         }
+
+         // Add Water Card
+         item {
              GlassCard(modifier = Modifier.fillMaxWidth()) {
                  Column(
                      modifier = Modifier
                          .fillMaxWidth()
-                         .padding(24.dp),
-                     horizontalAlignment = Alignment.CenterHorizontally,
-                     verticalArrangement = Arrangement.spacedBy(8.dp)
+                         .padding(16.dp),
+                     verticalArrangement = Arrangement.spacedBy(16.dp)
                  ) {
-                     Icon(
-                         imageVector = Icons.Outlined.WaterDrop,
-                         contentDescription = null,
-                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                         modifier = Modifier.size(32.dp)
+                     Text(
+                         text = "Add Water",
+                         style = MaterialTheme.typography.titleMedium,
+                         fontWeight = FontWeight.Bold
                      )
 
-                     Text(
-                         "No water intake recorded today.",
-                         style = MaterialTheme.typography.bodyMedium,
-                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                     Row(
+                         modifier = Modifier.fillMaxWidth(),
+                         horizontalArrangement = Arrangement.spacedBy(10.dp)
+                     ) {
+                         listOf(150, 250, 500).forEach { amount ->
+                             Surface(
+                                 onClick = {
+                                     viewmodel.addWater(amount)
+                                 },
+                                 modifier = Modifier.weight(1f),
+                                 shape = RoundedCornerShape(16.dp),
+                                 color = BrandOceanTeal.copy(alpha = 0.12f),
+                                 border = BorderStroke(
+                                     1.dp,
+                                     BrandOceanTeal.copy(alpha = 0.35f)
+                                 )
+                             ) {
+                                 Column(
+                                     modifier = Modifier.padding(vertical = 16.dp),
+                                     horizontalAlignment = Alignment.CenterHorizontally,
+                                     verticalArrangement = Arrangement.spacedBy(6.dp)
+                                 ) {
+                                     Icon(
+                                         imageVector = Icons.Outlined.WaterDrop,
+                                         contentDescription = null,
+                                         tint = BrandOceanTeal
+                                     )
+
+                                     Text(
+                                         text = "${amount} ml",
+                                         fontWeight = FontWeight.Bold,
+                                         color = BrandOceanTeal
+                                     )
+                                 }
+                             }
+                         }
+                     }
+
+                     OutlinedTextField(
+                         value = customAmount,
+                         onValueChange = { customAmount = it },
+                         label = { Text("Custom amount (ml)") },
+                         leadingIcon = {
+                             Icon(
+                                 Icons.Outlined.WaterDrop,
+                                 contentDescription = null,
+                                 tint = BrandOceanTeal
+                             )
+                         },
+                         keyboardOptions = KeyboardOptions(
+                             keyboardType = KeyboardType.Number
+                         ),
+                         modifier = Modifier.fillMaxWidth(),
+                         singleLine = true,
+                         shape = RoundedCornerShape(16.dp)
                      )
+
+                     Button(
+                         onClick = {
+                             customAmount.toIntOrNull()?.let { amount ->
+                                 if (amount > 0) {
+                                     viewmodel.addWater(amount)
+                                     customAmount = ""
+                                 }
+                             }
+                         },
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .height(52.dp),
+                         enabled = (customAmount.toIntOrNull() ?: 0) > 0,
+                         shape = RoundedCornerShape(16.dp),
+                         colors = ButtonDefaults.buttonColors(
+                             containerColor = BrandOceanTeal,
+                             contentColor = Color.White
+                         )
+                     ) {
+                         Text(
+                             text = "Add Custom Water",
+                             fontWeight = FontWeight.SemiBold
+                         )
+                     }
+                 }
+             }
+         }
+
+         // Today's History Heading
+         item {
+             Text(
+                 text = "Today's History",
+                 style = MaterialTheme.typography.titleLarge,
+                 color = MaterialTheme.colorScheme.onBackground
+             )
+         }
+
+         // Empty History
+         if (waterEntries.isEmpty()) {
+             item {
+                 GlassCard(modifier = Modifier.fillMaxWidth()) {
+                     Column(
+                         modifier = Modifier
+                             .fillMaxWidth()
+                             .padding(24.dp),
+                         horizontalAlignment = Alignment.CenterHorizontally,
+                         verticalArrangement = Arrangement.spacedBy(8.dp)
+                     ) {
+                         Icon(
+                             imageVector = Icons.Outlined.WaterDrop,
+                             contentDescription = null,
+                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                             modifier = Modifier.size(32.dp)
+                         )
+
+                         Text(
+                             "No water intake recorded today.",
+                             style = MaterialTheme.typography.bodyMedium,
+                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                         )
+                     }
                  }
              }
          } else {
-             waterEntries.forEach { entry ->
+             // Individual History Items
+             items(items = waterEntries, key = { entry -> entry.id }
+             ) { entry ->
 
                  GlassCard(modifier = Modifier.fillMaxWidth()) {
                      Row(
@@ -380,10 +507,12 @@ import java.util.Locale
              }
          }
 
-         Spacer(modifier = Modifier.height(8.dp))
+         item {
+             Spacer(modifier = Modifier.height(8.dp))
+         }
      }
 
-     // Daily Goal Dialog
+// Daily Goal Dialog stays outside LazyColumn
      if (showGoalDialog) {
          AlertDialog(
              onDismissRequest = {
@@ -432,6 +561,7 @@ import java.util.Locale
              }
          )
      }
+
  }
 
 

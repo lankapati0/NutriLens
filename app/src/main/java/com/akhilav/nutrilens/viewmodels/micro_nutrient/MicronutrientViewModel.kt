@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.local.dao.DailyMicronutritionSummary
 import com.akhilav.nutrilens.data.local.dao.DailyNutritionSummary
-import com.akhilav.nutrilens.data.repository.FoodConsumptionRepository
+import com.akhilav.nutrilens.data.repository.local.FoodConsumptionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map

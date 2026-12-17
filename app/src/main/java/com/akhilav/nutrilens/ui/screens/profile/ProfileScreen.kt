@@ -2,9 +2,11 @@ package com.akhilav.nutrilens.ui.screens.profile
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -31,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -39,11 +42,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +78,9 @@ import com.akhilav.nutrilens.data.local.entity.UserProfileEntity
 import com.akhilav.nutrilens.ui.theme.BrandDeepTeal
 import com.akhilav.nutrilens.ui.theme.BrandOceanTeal
 import com.akhilav.nutrilens.ui.component.GlassCard
+import com.akhilav.nutrilens.ui.component.HeightWheelPicker
+import com.akhilav.nutrilens.ui.component.WeightWheelPicker
+import com.akhilav.nutrilens.viewmodels.Auth.AuthViewModel
 import com.akhilav.nutrilens.viewmodels.profile.UserProfileViewModel
 import com.akhilav.nutrilens.viewmodels.settings.SettingsViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -90,16 +98,73 @@ fun ProfileScreen(
 ) {
     val profile by profileViewModel.profile.collectAsStateWithLifecycle()
     val isProfileLoaded by profileViewModel.isProfileLoaded.collectAsStateWithLifecycle()
+
     val settingViewModel: SettingsViewModel = hiltViewModel()
     val context = LocalContext.current
+
     val heightUnit by settingViewModel.heightUnit.collectAsStateWithLifecycle()
     val weightUnit by settingViewModel.weightUnit.collectAsStateWithLifecycle()
-    var showDatePicker by remember { mutableStateOf(false) }
 
-    val pickerTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showHeightSheet by remember { mutableStateOf(false) }
+    var showWeightSheet by remember { mutableStateOf(false) }
+
+    var displayName by remember { mutableStateOf("") }
+    var dateOfBirth by remember(profile?.dateOfBirth) {
+        mutableStateOf(profile?.dateOfBirth.orEmpty()) }
+
+    var heightInput by remember { mutableStateOf("") }
+    var heightInchesInput by remember { mutableStateOf("") }
+    var weightInput by remember { mutableStateOf("") }
+
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+
+    var selectedHeightCm by remember { mutableIntStateOf(170) }
+    var selectedWeight by remember { mutableIntStateOf(70) }
+
+    var bmrGender by remember { mutableStateOf("") }
+    var activityLevel by remember(profile?.activityLevel) {
+        mutableStateOf(profile?.activityLevel.orEmpty()) }
+
+    var profileValidationError by remember {
+        mutableStateOf<String?>(null)
+    }
 
     val indianDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
+    // Load existing profile data
+    LaunchedEffect(profile, heightUnit, weightUnit) {
+        displayName = profile?.displayName.orEmpty()
+        dateOfBirth = profile?.dateOfBirth.orEmpty()
+        bmrGender = profile?.bmrSex.orEmpty()
+        activityLevel = profile?.activityLevel.orEmpty()
+
+        profile?.heightCm?.let { height ->
+            if (heightUnit == "cm") {
+                heightInput = height.toString()
+                heightInchesInput = ""
+            } else {
+                val totalInches = (height / 2.54).roundToInt()
+                heightInput = (totalInches / 12).toString()
+                heightInchesInput = (totalInches % 12).toString()
+            }
+        } ?: run {
+            heightInput = ""
+            heightInchesInput = ""
+        }
+
+        profile?.weightKg?.let { weight ->
+            weightInput = if (weightUnit == "kg") {
+                weight.toString()
+            } else {
+                (weight * 2.20462).roundToInt().toString()
+            }
+        } ?: run {
+            weightInput = ""
+        }
+    }
+
+    // BMI
     val bmi = remember(profile?.heightCm, profile?.weightKg) {
         val height = profile?.heightCm?.div(100.0)
         val weight = profile?.weightKg
@@ -150,29 +215,13 @@ fun ProfileScreen(
     val age = remember(profile?.dateOfBirth) {
         profile?.dateOfBirth?.let {
             runCatching {
-                Period.between(LocalDate.parse(it), LocalDate.now()).years
+                Period.between(
+                    LocalDate.parse(it),
+                    LocalDate.now()
+                ).years
             }.getOrNull()
         }
     }
-
-    var displayName by remember { mutableStateOf("") }
-    var showHeightSheet by remember { mutableStateOf(false) }
-    var showWeightSheet by remember { mutableStateOf(false) }
-    var profileValidationError by remember { mutableStateOf<String?>(null) }
-    var dateOfBirth by remember { mutableStateOf("") }
-    var heightInput by remember { mutableStateOf("") }
-    var heightInchesInput by remember { mutableStateOf("") }
-    var weightInput by remember { mutableStateOf("") }
-
-    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
-
-    var selectedHeightCm by remember { mutableIntStateOf(170) }
-    var selectedHeightFeet by remember { mutableIntStateOf(5) }
-    var selectedHeightInches by remember { mutableIntStateOf(7) }
-    var selectedWeight by remember { mutableIntStateOf(70) }
-
-    var bmrGender by remember { mutableStateOf("") }
-    var activityLevel by remember { mutableStateOf("") }
 
     val completedProfileItems = listOf(
         selectedImageUri != null || !profile?.profileImageUrl.isNullOrBlank(),
@@ -183,7 +232,7 @@ fun ProfileScreen(
     ).count { it }
 
     val profileCompletion = completedProfileItems * 20
-
+    // Profile image picker
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -200,33 +249,9 @@ fun ProfileScreen(
             }
         }
     }
-    LaunchedEffect(profile, heightUnit, weightUnit) {
 
-        heightInput = profile?.heightCm?.let {
-            if (heightUnit == "cm") {
-                it.toString()
-            } else {
-                val totalInches = it / 2.54
-                (totalInches / 12).toInt().toString()
-            }
-        } ?: ""
-
-        heightInchesInput = profile?.heightCm?.let {
-            if (heightUnit == "ft") {
-                val totalInches = it / 2.54
-                (totalInches % 12).toInt().toString()
-            } else {
-                ""
-            }
-        } ?: ""
-
-        weightInput = profile?.weightKg?.let {
-            if (weightUnit == "kg") {
-                it.toString()
-            } else {
-                (it * 2.20462).toString()
-            }
-        } ?: ""
+    LaunchedEffect(Unit) {
+        profileViewModel.syncProfileIfMissing()
     }
 
     Column(
@@ -247,12 +272,11 @@ fun ProfileScreen(
 
         // Profile Completion
         if (isProfileLoaded && profileCompletion < 100) {
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -284,12 +308,10 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
             }
         }
 
         // Profile Photo
-
         val imageModel = selectedImageUri
             ?: profile?.profileImageUrl
                 ?.takeIf { it.isNotBlank() }
@@ -336,7 +358,7 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         imagePicker.launch(
-                            androidx.activity.result.PickVisualMediaRequest(
+                            PickVisualMediaRequest(
                                 ActivityResultContracts.PickVisualMedia.ImageOnly
                             )
                         )
@@ -351,7 +373,6 @@ fun ProfileScreen(
         }
 
         // Personal Details
-
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -373,8 +394,16 @@ fun ProfileScreen(
 
                 OutlinedTextField(
                     value = runCatching {
-                        LocalDate.parse(dateOfBirth).format(indianDateFormatter)
-                    }.getOrDefault(""),
+                        LocalDate.parse(dateOfBirth)
+                            .format(indianDateFormatter)
+                    }.getOrElse {
+                        runCatching {
+                            LocalDate.parse(
+                                dateOfBirth,
+                                indianDateFormatter
+                            ).format(indianDateFormatter)
+                        }.getOrDefault(dateOfBirth)
+                    },
                     onValueChange = {},
                     readOnly = true,
                     shape = RoundedCornerShape(12.dp),
@@ -382,7 +411,9 @@ fun ProfileScreen(
                     label = { Text("Date of Birth") },
                     placeholder = { Text("DD/MM/YYYY") },
                     trailingIcon = {
-                        TextButton({ showDatePicker = true }) {
+                        TextButton(
+                            onClick = { showDatePicker = true }
+                        ) {
                             Text("Select", color = BrandOceanTeal)
                         }
                     }
@@ -407,7 +438,6 @@ fun ProfileScreen(
         }
 
         // Calorie Requirements
-
         val bmr = remember(
             age,
             profile?.heightCm,
@@ -426,8 +456,12 @@ fun ProfileScreen(
                 weight > 0
             ) {
                 when (profile?.bmrSex) {
-                    "Male" -> 10 * weight + 6.25 * height - 5 * currentAge + 5
-                    "Female" -> 10 * weight + 6.25 * height - 5 * currentAge - 161
+                    "Male" ->
+                        10 * weight + 6.25 * height - 5 * currentAge + 5
+
+                    "Female" ->
+                        10 * weight + 6.25 * height - 5 * currentAge - 161
+
                     else -> null
                 }
             } else {
@@ -465,7 +499,8 @@ fun ProfileScreen(
 
                 Text(
                     "Estimated BMR: ${
-                        bmr?.roundToInt()?.let { "$it kcal/day" } ?: "Not available"
+                        bmr?.roundToInt()?.let { "$it kcal/day" }
+                            ?: "Not available"
                     }"
                 )
 
@@ -500,7 +535,6 @@ fun ProfileScreen(
         }
 
         // Nutrition Recommendations
-
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -549,7 +583,7 @@ fun ProfileScreen(
                 )
 
                 Text(
-                    text = "Units are managed in Settings → Appearance & Units.",
+                    "Units are managed in Settings → Appearance & Units.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -563,7 +597,6 @@ fun ProfileScreen(
                 )
 
                 if (heightUnit == "cm") {
-
                     OutlinedTextField(
                         value = heightInput,
                         onValueChange = {},
@@ -572,23 +605,26 @@ fun ProfileScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .pointerInput(Unit) {
+                            .pointerInput(heightInput) {
                                 awaitEachGesture {
-                                    awaitFirstDown(pass = PointerEventPass.Initial)
+                                    awaitFirstDown(
+                                        pass = PointerEventPass.Initial
+                                    )
+
                                     waitForUpOrCancellation(
                                         pass = PointerEventPass.Initial
                                     )?.let {
                                         selectedHeightCm =
-                                            heightInput.toDoubleOrNull()?.toInt() ?: 170
+                                            heightInput.toDoubleOrNull()
+                                                ?.roundToInt() ?: 170
+
                                         showHeightSheet = true
                                     }
                                 }
                             },
                         singleLine = true
                     )
-
                 } else {
-
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -600,16 +636,28 @@ fun ProfileScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .pointerInput(Unit) {
+                                .pointerInput(
+                                    heightInput,
+                                    heightInchesInput
+                                ) {
                                     awaitEachGesture {
-                                        awaitFirstDown(pass = PointerEventPass.Initial)
+                                        awaitFirstDown(
+                                            pass = PointerEventPass.Initial
+                                        )
+
                                         waitForUpOrCancellation(
                                             pass = PointerEventPass.Initial
                                         )?.let {
-                                            selectedHeightFeet =
-                                                heightInput.toDoubleOrNull()?.toInt() ?: 5
-                                            selectedHeightInches =
-                                                heightInchesInput.toDoubleOrNull()?.toInt() ?: 7
+                                            val feet =
+                                                heightInput.toIntOrNull() ?: 5
+
+                                            val inches =
+                                                heightInchesInput.toIntOrNull() ?: 7
+
+                                            selectedHeightCm =
+                                                ((feet * 12 + inches) * 2.54)
+                                                    .roundToInt()
+
                                             showHeightSheet = true
                                         }
                                     }
@@ -625,16 +673,28 @@ fun ProfileScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .pointerInput(Unit) {
+                                .pointerInput(
+                                    heightInput,
+                                    heightInchesInput
+                                ) {
                                     awaitEachGesture {
-                                        awaitFirstDown(pass = PointerEventPass.Initial)
+                                        awaitFirstDown(
+                                            pass = PointerEventPass.Initial
+                                        )
+
                                         waitForUpOrCancellation(
                                             pass = PointerEventPass.Initial
                                         )?.let {
-                                            selectedHeightFeet =
-                                                heightInput.toDoubleOrNull()?.toInt() ?: 5
-                                            selectedHeightInches =
-                                                heightInchesInput.toDoubleOrNull()?.toInt() ?: 7
+                                            val feet =
+                                                heightInput.toIntOrNull() ?: 5
+
+                                            val inches =
+                                                heightInchesInput.toIntOrNull() ?: 7
+
+                                            selectedHeightCm =
+                                                ((feet * 12 + inches) * 2.54)
+                                                    .roundToInt()
+
                                             showHeightSheet = true
                                         }
                                     }
@@ -668,14 +728,19 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(Unit) {
+                        .pointerInput(weightInput) {
                             awaitEachGesture {
-                                awaitFirstDown(pass = PointerEventPass.Initial)
+                                awaitFirstDown(
+                                    pass = PointerEventPass.Initial
+                                )
+
                                 waitForUpOrCancellation(
                                     pass = PointerEventPass.Initial
                                 )?.let {
                                     selectedWeight =
-                                        weightInput.toDoubleOrNull()?.toInt() ?: 70
+                                        weightInput.toDoubleOrNull()
+                                            ?.roundToInt() ?: 70
+
                                     showWeightSheet = true
                                 }
                             }
@@ -686,7 +751,6 @@ fun ProfileScreen(
         }
 
         // Gender and Activity
-
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -732,17 +796,22 @@ fun ProfileScreen(
                         "Sedentary",
                         "Lightly Active",
                         "Moderately Active",
-                        "Very Active"
+                        "Very Active",
+                        "Extremely Active"
                     ).forEach { level ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { activityLevel = level },
+                                .clickable {
+                                    activityLevel = level
+                                },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = activityLevel == level,
-                                onClick = { activityLevel = level },
+                                onClick = {
+                                    activityLevel = level
+                                },
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = BrandOceanTeal
                                 )
@@ -759,7 +828,6 @@ fun ProfileScreen(
         }
 
         // BMI
-
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -798,23 +866,35 @@ fun ProfileScreen(
         }
 
         // Save Profile
-
         Button(
             onClick = {
                 profileValidationError = null
 
                 if (displayName.isBlank()) {
-                    profileValidationError = "Please enter your display name."
+                    profileValidationError =
+                        "Please enter your display name."
                     return@Button
                 }
 
                 if (dateOfBirth.isNotBlank()) {
-                    val birthDate = runCatching {
-                        LocalDate.parse(dateOfBirth)
-                    }.getOrNull()
 
-                    if (birthDate == null || birthDate.isAfter(LocalDate.now())) {
-                        profileValidationError = "Please enter a valid date of birth."
+                    val birthDate =
+                        runCatching {
+                            LocalDate.parse(dateOfBirth)
+                        }.getOrNull()
+                            ?: runCatching {
+                                LocalDate.parse(
+                                    dateOfBirth,
+                                    indianDateFormatter
+                                )
+                            }.getOrNull()
+
+                    if (
+                        birthDate == null ||
+                        birthDate.isAfter(LocalDate.now())
+                    ) {
+                        profileValidationError =
+                            "Please enter a valid date of birth."
                         return@Button
                     }
                 }
@@ -840,7 +920,10 @@ fun ProfileScreen(
                     }
                 }
 
-                if (heightInput.isNotBlank() || heightInchesInput.isNotBlank()) {
+                if (
+                    heightInput.isNotBlank() ||
+                    heightInchesInput.isNotBlank()
+                ) {
                     if (heightCm == null || heightCm !in 50.0..250.0) {
                         profileValidationError =
                             "Height must be between 50 and 250 cm."
@@ -859,12 +942,20 @@ fun ProfileScreen(
                 profileViewModel.saveProfile(
                     UserProfileEntity(
                         displayName = displayName.trim(),
-                        dateOfBirth = dateOfBirth.ifBlank { null },
-                        heightCm = heightCm,
-                        weightKg = weightKg,
+                        dateOfBirth = dateOfBirth.ifBlank {
+                            profile?.dateOfBirth.orEmpty()
+                        }.ifBlank { null },
+                        heightCm = heightCm ?: profile?.heightCm,
+                        weightKg = weightKg ?: profile?.weightKg,
                         profileImageUrl = selectedImageUri?.toString()
                             ?: profile?.profileImageUrl,
-                        measurementSystem = if (heightUnit == "cm" && weightUnit == "kg") "Metric" else "Imperial",
+                        measurementSystem = if (
+                            heightUnit == "cm" && weightUnit == "kg"
+                        ) {
+                            "Metric"
+                        } else {
+                            "Imperial"
+                        },
                         bmrSex = bmrGender.ifBlank { null },
                         activityLevel = activityLevel.ifBlank { null }
                     )
@@ -889,40 +980,60 @@ fun ProfileScreen(
         Spacer(Modifier.height(16.dp))
     }
 
-    // Date Picker
-
+    // DOB Picker
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState()
+        val selectableDates = remember {
+            val todayMillis = System.currentTimeMillis()
+
+            object : SelectableDates {
+                override fun isSelectableDate(
+                    utcTimeMillis: Long
+                ): Boolean {
+                    return utcTimeMillis <= todayMillis
+                }
+            }
+        }
+
+        val datePickerState = rememberDatePickerState(
+            yearRange = 1920..2026,
+            selectableDates = selectableDates
+        )
 
         DatePickerDialog(
             onDismissRequest = {
                 showDatePicker = false
             },
             confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        dateOfBirth = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC)
-                            .toLocalDate()
-                            .toString()
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            dateOfBirth = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                                .toString()
+                        }
+
+                        showDatePicker = false
                     }
-                    showDatePicker = false
-                }) {
+                ) {
                     Text("Ok")
                 }
             },
             dismissButton = {
-                TextButton({ showDatePicker = false }) {
+                TextButton(
+                    onClick = { showDatePicker = false }
+                ) {
                     Text("Cancel")
                 }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DatePicker(
+                state = datePickerState
+            )
         }
     }
 
     // Height Picker
-
     if (showHeightSheet) {
         ModalBottomSheet(
             onDismissRequest = {
@@ -943,40 +1054,13 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                if (heightUnit == "cm") {
-                    WheelNumberPicker(
-                        value = selectedHeightCm,
-                        range = 50..250,
-                        onValueChange = { selectedHeightCm = it }
-                    )
-
-                    Text("cm", color = MaterialTheme.colorScheme.onSurface)
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            WheelNumberPicker(
-                                value = selectedHeightFeet,
-                                range = 2..8,
-                                onValueChange = { selectedHeightFeet = it }
-                            )
-                            Text("ft")
-                        }
-
-                        Spacer(Modifier.width(16.dp))
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            WheelNumberPicker(
-                                value = selectedHeightInches,
-                                range = 0..11,
-                                onValueChange = { selectedHeightInches = it }
-                            )
-                            Text("in")
-                        }
+                HeightWheelPicker(
+                    heightCm = selectedHeightCm,
+                    useFeet = heightUnit == "ft",
+                    onHeightChange = { newHeight ->
+                        selectedHeightCm = newHeight
                     }
-                }
+                )
 
                 Spacer(Modifier.height(24.dp))
 
@@ -985,8 +1069,11 @@ fun ProfileScreen(
                         if (heightUnit == "cm") {
                             heightInput = selectedHeightCm.toString()
                         } else {
-                            heightInput = selectedHeightFeet.toString()
-                            heightInchesInput = selectedHeightInches.toString()
+                            val totalInches =
+                                (selectedHeightCm / 2.54).roundToInt()
+
+                            heightInput = (totalInches / 12).toString()
+                            heightInchesInput = (totalInches % 12).toString()
                         }
 
                         showHeightSheet = false
@@ -1005,10 +1092,11 @@ fun ProfileScreen(
     }
 
     // Weight Picker
-
     if (showWeightSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showWeightSheet = false },
+            onDismissRequest = {
+                showWeightSheet = false
+            },
             sheetState = rememberModalBottomSheetState()
         ) {
             Column(
@@ -1024,26 +1112,13 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    WheelNumberPicker(
-                        value = selectedWeight,
-                        range = if (weightUnit == "kg") {
-                            10..500
-                        } else {
-                            22..1102
-                        },
-                        onValueChange = { selectedWeight = it }
-                    )
-
-                    Text(
-                        if (weightUnit == "kg") "kg" else "lb",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                WeightWheelPicker(
+                    weight = selectedWeight,
+                    unit = if (weightUnit == "kg") "kg" else "lb",
+                    onWeightChange = { newWeight ->
+                        selectedWeight = newWeight
+                    }
+                )
 
                 Spacer(Modifier.height(24.dp))
 
@@ -1061,70 +1136,6 @@ fun ProfileScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-fun WheelNumberPicker(value:Int, range:IntRange,
-                      onValueChange:(Int) -> Unit){
-
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (value - range.first)
-            .coerceIn(0, range.count() - 1)
-    )
-
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex }
-            .distinctUntilChanged()
-            .collect { index ->
-                onValueChange(
-                    (index + range.first).coerceIn(range)
-                )
-            }
-    }
-    Box(
-        modifier = Modifier
-            .width(90.dp)
-            .height(200.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .height(40.dp)
-                .background(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                )
-        )
-
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 80.dp),
-            flingBehavior = rememberSnapFlingBehavior(
-                lazyListState = listState
-            ),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            items(range.toList()) { number ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = number.toString(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = if (number == value) {
-                            MaterialTheme.typography.titleLarge
-                        } else {
-                            MaterialTheme.typography.bodyLarge
-                        }
-                    )
-                }
             }
         }
     }

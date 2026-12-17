@@ -14,6 +14,7 @@ data class UserProfileEntity(
     val dateOfBirth: String? = null,
     val measurementSystem: String = "Metric",
     val bmrSex: String? = null,
-    val activityLevel: String? = null
-
+    val activityLevel: String? = null,
+    val gender: String? = null,
+    val onboardingCompleted:Boolean = false
 )

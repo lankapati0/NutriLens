@@ -1,4 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
 
-</selector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back lettuce leaf -->
+    <path
+        android:fillColor="#A9C7A0"
+        android:pathData="M51,53 C34,45 34,27 43,18 C57,24 63,38 57,53 Z" />
+
+    <!-- Left lettuce leaf -->
+    <path
+        android:fillColor="#8BD5C1"
+        android:pathData="M49,54 C29,52 22,39 27,27 C42,28 52,39 55,53 Z" />
+
+    <!-- Right lettuce leaf -->
+    <path
+        android:fillColor="#249E95"
+        android:pathData="M55,53 C54,34 68,23 81,27 C82,42 70,53 56,58 Z" />
+
+    <!-- Tomato -->
+    <path
+        android:fillColor="#F28F83"
+        android:pathData="M64,43 C64,36 70,33 76,36 C82,39 81,47 75,50 C69,53 64,49 64,43 Z" />
+
+    <!-- Salad bowl -->
+    <path
+        android:fillColor="#D9F2E6"
+        android:pathData="M16,55 L92,55 C89,76 75,91 54,91 C33,91 19,76 16,55 Z" />
+
+    <!-- Bowl inner rim -->
+    <path
+        android:fillColor="#8BD5C1"
+        android:pathData="M17,54 L91,54 L89,61 L19,61 Z" />
+
+    <!-- Bowl base detail -->
+    <path
+        android:fillColor="#126B68"
+        android:pathData="M40,83 C48,87 60,87 68,83 L65,88 L43,88 Z" />
+
+</vector>

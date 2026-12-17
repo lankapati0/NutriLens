@@ -56,13 +56,6 @@ fun FoodComparisonScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text(
-            "Compare Foods",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(Modifier.height(20.dp))
 
         // First food
         GlassCard(modifier = Modifier.fillMaxWidth()) {

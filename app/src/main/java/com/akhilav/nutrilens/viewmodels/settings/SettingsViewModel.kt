@@ -1,12 +1,11 @@
 package com.akhilav.nutrilens.viewmodels.settings
 
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akhilav.nutrilens.data.local.datastore.NutritionPreferences
 import com.akhilav.nutrilens.data.worker.MealReminderScheduler
-import com.akhilav.nutrilens.utils.WaterReminderScheduler
+import com.akhilav.nutrilens.utils.workers.WaterReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
@@ -103,7 +102,8 @@ class SettingsViewModel @Inject constructor(
 
     val notificationEnabled = nutritionPreferences.notificationsEnabled.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000),true)
-
+    val dietType = nutritionPreferences.dietType.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5000), "NOT_SET")
     val veganEnabled = nutritionPreferences.veganEnabled.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000),false
     )
@@ -273,6 +273,12 @@ class SettingsViewModel @Inject constructor(
     fun saveWeightUnit(unit: String) {
         viewModelScope.launch {
             nutritionPreferences.saveWeightUnit(unit)
+        }
+    }
+
+    fun saveDietType(type:String){
+        viewModelScope.launch {
+            nutritionPreferences.saveDietType(type)
         }
     }
 

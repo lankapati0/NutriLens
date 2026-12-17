@@ -11,6 +11,50 @@ object NutritionLabelParser {
             .replace(".", "")
     }
 
+    private fun isNutritionHeader(text: String): Boolean {
+        val value = normalize(text)
+
+        return value.contains("NUTRITIONFACTS") ||
+                value.contains("NUTRITIONINFORMATION") ||
+                value.contains("NUTRITIONALINFORMATION")
+    }
+    private fun isNutritionEndMarker(text: String): Boolean {
+        val value = normalize(text)
+
+        return value.contains("INGREDIENTS") ||
+                value.contains("ALLERGEN") ||
+                value.contains("CONTAINS") ||
+                value.contains("MAYCONTAIN") ||
+                value.contains("STORAGE") ||
+                value.contains("MANUFACTURED") ||
+                value.contains("MARKETEDBY") ||
+                value.contains("CUSTOMERCARE") ||
+                value.contains("FSSAI") ||
+                value.contains("BESTBEFORE") ||
+                value.contains("EXPIRY")
+    }
+
+    private fun extractNutritionSection(
+        lines: List<IngredientTextLine>
+    ): List<IngredientTextLine> {
+
+        val sortedLines = lines.sortedBy { it.top }
+
+        val startIndex = sortedLines.indexOfFirst {
+            isNutritionHeader(it.text)
+        }
+
+        // Don't guess if the nutrition heading wasn't detected.
+        if (startIndex == -1) return emptyList()
+
+        val endIndex = (startIndex + 1 until sortedLines.size)
+            .firstOrNull { index ->
+                isNutritionEndMarker(sortedLines[index].text)
+            } ?: sortedLines.size
+
+        return sortedLines.subList(startIndex, endIndex)
+    }
+
     private fun isServingHeader(text: String): Boolean {
         val value = normalize(text)
 
@@ -84,7 +128,7 @@ object NutritionLabelParser {
             value.contains("SODIUM") -> "Sodium"
             value.contains("VITAMIN") -> "Vitamin"
             value.contains("PHOSPHORUS") -> "Phosphorus"
-            value.contains("MAGNESIUM") -> "Magnesiusm"
+            value.contains("MAGNESIUM") -> "Magnesium"
             value.contains("CALCIUM") -> "Calcium"
             value.contains("IRON") -> "Iron"
             value.contains("CALORIES") -> "Calories"
@@ -94,40 +138,39 @@ object NutritionLabelParser {
     }
 
     private fun extractNumericValue(text: String): String? {
-        val value = text.trim()
-            .replace(",", ".")
+        val value = text.trim().replace(",", ".")
 
-        return if (
-            Regex("""^\d+(?:\.\d+)?%?$""").matches(value)
-        ) {
-            value
-        } else {
-            null
-        }
+        val pattern = Regex(
+            """^\d+(?:\.\d+)?\s*(?:kcal|kj|mg|mcg|µg|g|ml)?%?$""",
+            RegexOption.IGNORE_CASE
+        )
+
+        return value.takeIf { pattern.matches(it) }
     }
 
     fun parse(
         lines: List<IngredientTextLine>
     ): List<NutritionLabelData> {
 
+        val nutritionLines = extractNutritionSection(lines)
+
+        if (nutritionLines.isEmpty()) return emptyList()
+
         // First, check for a single-column nutrition label.
-        val singleColumnResults = parsingSingleColumnFormat(lines)
+        val singleColumnResults = parsingSingleColumnFormat(nutritionLines)
+        if (singleColumnResults.isNotEmpty()) return singleColumnResults
 
-        if(singleColumnResults.isNotEmpty()){
-            return singleColumnResults
-        }
         // Otherwise, use the existing multi-column parser.
-        val columns = findColumnPositions(lines)
-            ?: return emptyList()
+        val columns = findColumnPositions(nutritionLines) ?: return emptyList()
 
-        val nutrientLines = lines.mapNotNull { line ->
+        val nutrientLines = nutritionLines.mapNotNull { line ->
             val nutrient = identifyNutrient(line.text)
                 ?: return@mapNotNull null
 
             nutrient to line
         }
 
-        val numericLines = lines.mapNotNull { line ->
+        val numericLines = nutritionLines.mapNotNull { line ->
             val value = extractNumericValue(line.text)
                 ?: return@mapNotNull null
 
@@ -176,8 +219,8 @@ object NutritionLabelParser {
 
     private fun parsingSingleColumnFormat(lines: List<IngredientTextLine>): List<NutritionLabelData>{
         val has100gHeader = lines.any {
-            normalize(it.text).contains("NUTRITIONFACTS100G") ||
-                    normalize(it.text).contains("PER100G")
+            isPer100gHeader(it.text) ||
+                    normalize(it.text).contains("NUTRITIONFACTS100G")
         }
 
         if(!has100gHeader) return emptyList()
@@ -185,10 +228,10 @@ object NutritionLabelParser {
         return lines.mapNotNull { line ->
             val nutrient = identifyNutrient(line.text) ?: return@mapNotNull null
 
-            val valueText = line.text.substringAfter(":",line.text)
+            val valueText = line.text.substringAfter(":", line.text)
 
             val match = Regex(
-                """[-–—]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(kcal|mg|g)?""",
+                """[-–—]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(kcal|kj|mg|mcg|µg|g|ml)?""",
                 RegexOption.IGNORE_CASE
             ).find(valueText) ?: return@mapNotNull null
 

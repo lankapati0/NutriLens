@@ -1,7 +1,11 @@
 package com.akhilav.nutrilens.ui.screens.weightTrack
 
+import androidx.compose.ui.graphics.Path
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.TrendingDown
@@ -41,23 +46,34 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.WeightRecord
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akhilav.nutrilens.ui.component.GlassCard
@@ -65,6 +81,7 @@ import com.akhilav.nutrilens.ui.theme.BrandCoral
 import com.akhilav.nutrilens.ui.theme.BrandDeepTeal
 import com.akhilav.nutrilens.ui.theme.BrandMint
 import com.akhilav.nutrilens.ui.theme.BrandOceanTeal
+import com.akhilav.nutrilens.viewmodels.fitnessGoal.FitnessGoalViewModel
 import com.akhilav.nutrilens.viewmodels.weightEntry.WeightViewModel
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
@@ -83,34 +100,41 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.patrykandpatrick.vico.compose.common.Fill
-@OptIn(ExperimentalFoundationStyleApi::class)
+import kotlin.math.roundToInt
+
 @Composable
 fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
-    viewModel: WeightViewModel = hiltViewModel()
-) {
+    viewModel: WeightViewModel = hiltViewModel(),
+                onNavigateToBodyComposition: () -> Unit, ) {
 
+    val fitnessGoalViewModel: FitnessGoalViewModel = hiltViewModel()
     val weightHistory by viewModel.weightHistory.collectAsStateWithLifecycle()
     val latestWeight by viewModel.latestWeight.collectAsStateWithLifecycle()
     var weightInput by remember { mutableStateOf("") }
 
-    val weightChartModelProducer = remember { CartesianChartModelProducer() }
-    val weightChartValues = weightHistory.sortedBy { it.recordedAt }.map { it.weightKg }
+    val weightChartValues = weightHistory
+        .sortedBy { it.recordedAt }
+        .map { it.weightKg }
 
-    val weightChartLabels = weightHistory.sortedBy { it.recordedAt }.map {
-        SimpleDateFormat(
-            "dd MMM",
-            Locale.getDefault()
-        ).format(Date(it.recordedAt))
+    val weightChartMeasurements = remember(weightHistory) {
+        weightHistory
+            .sortedBy { it.recordedAt }
+            .map { it.recordedAt to it.weightKg }
     }
 
-    LaunchedEffect(weightChartValues) {
-        if (weightChartValues.isNotEmpty()) {
-            weightChartModelProducer.runTransaction {
-                lineModel {
-                    series(weightChartValues)
-                }
-            }
+    val weightWritePermission = HealthPermission.getWritePermission(WeightRecord::class)
+    val weightPermissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { grantedPermissions ->
+        if (weightWritePermission in grantedPermissions) {
+
         }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.syncWeightFromHealthConnect(
+            fitnessGoalViewModel = fitnessGoalViewModel
+        )
     }
 
 
@@ -121,14 +145,17 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
-        // Screen heading
-        item {
-            Text(
-                text = "Weight Progress",
-                style = MaterialTheme.typography.headlineSmall
-            )
+        item{
+            TextButton(
+                onClick = {
+                    weightPermissionLauncher.launch(
+                        setOf(weightWritePermission)
+                    )
+                }
+            ) {
+                Text("Enable Health Connect Weight Sync")
+            }
         }
-
         // Weight Hero Card
         item {
             WeightHeroCard(
@@ -153,6 +180,23 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
                 Text("View Weight Insights")
             }
         }
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+
+            OutlinedButton(onClick = onNavigateToBodyComposition,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)) {
+                Icon(
+                    imageVector = Icons.Default.MonitorHeart,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("View Body Composition")
+            }
+
+        }
+
+
 
         // Weight Progress Chart
         if (weightChartValues.isNotEmpty()) {
@@ -195,54 +239,7 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        CartesianChartHost(
-                            chart = rememberCartesianChart(
-                                rememberLineCartesianLayer(
-                                    lineProvider = LineCartesianLayer.LineProvider.series(
-                                        LineCartesianLayer.Line(
-                                            fill = LineCartesianLayer.LineFill.single(
-                                                Fill(BrandOceanTeal)
-                                            ),
-                                            stroke = LineCartesianLayer.LineStroke.Continuous(
-                                                thickness = 3.dp
-                                            )
-                                        )
-                                    )
-                                ),
-                                startAxis = VerticalAxis.rememberStart(
-                                    label = rememberAxisLabelComponent(
-                                        style = TextStyle(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 11.sp
-                                        )
-                                    )
-                                ),
-                                bottomAxis = HorizontalAxis.rememberBottom(
-                                    valueFormatter = { _, x, _ ->
-                                        weightChartLabels.getOrNull(x.toInt())
-                                            ?: x.toInt().toString()
-                                    },
-                                    itemPlacer = remember {
-                                        HorizontalAxis.ItemPlacer.aligned(
-                                            spacing = { 1 }
-                                        )
-                                    },
-                                    label = rememberAxisLabelComponent(
-                                        style = TextStyle(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 10.sp
-                                        )
-                                    ),
-                                )
-                            ),
-                            modelProducer = weightChartModelProducer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(240.dp).clip(RoundedCornerShape(18.dp)).background(
-                                    color = BrandMint.copy(alpha=0.08f),
-                                    shape = RoundedCornerShape(18.dp)
-                                ).padding(8.dp)
-                        )
+                        WeightTrendChart(weightChartMeasurements,unit ="kg")
                         if (weightChartValues.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(18.dp))
 
@@ -408,7 +405,7 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
                             val weight = weightInput.toDoubleOrNull()
 
                             if (weight != null && weight > 0) {
-                                viewModel.saveWeight(weight)
+                                viewModel.saveWeight(weight,fitnessGoalViewModel)
                                 weightInput = ""
                             }
                         },
@@ -606,7 +603,7 @@ fun WeightTrackingScreen(onNavigateToDetail: () -> Unit,
     }
 }
 @Composable
-private fun WeightHeroCard(
+fun WeightHeroCard(
     currentWeight: Double?,
     previousWeight: Double?
 ) {
@@ -733,6 +730,277 @@ private fun WeightHeroCard(
                     color = Color.White.copy(alpha = 0.75f)
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun WeightTrendChart(
+    measurements: List<Pair<Long, Double>>,
+    unit: String = "kg"
+) {
+    val chartMeasurements = remember(measurements) {
+        measurements.sortedBy { it.first }
+    }
+
+    var selectedIndex by remember(chartMeasurements) {
+        mutableIntStateOf(chartMeasurements.lastIndex.coerceAtLeast(0))
+    }
+
+    val selectedMeasurement = chartMeasurements.getOrNull(selectedIndex)
+
+    val values = chartMeasurements.map { it.second }
+
+    val minValue = values.minOrNull() ?: 0.0
+    val maxValue = values.maxOrNull() ?: 0.0
+
+    // Prevent division by zero when all measurements are equal.
+    val valueRange = (maxValue - minValue).takeIf { it > 0.0 } ?: 1.0
+
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+
+        // Selected measurement
+        Text(
+            text = selectedMeasurement?.second?.let {
+                String.format(Locale.getDefault(), "%.1f %s", it, unit)
+            } ?: "No weight data",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = selectedMeasurement?.first?.let {
+                SimpleDateFormat(
+                    "dd MMM yyyy",
+                    Locale.getDefault()
+                ).format(Date(it))
+            } ?: "No recorded date",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(190.dp)
+                .pointerInput(chartMeasurements) {
+                    detectTapGestures { tap ->
+
+                        if (chartMeasurements.size > 1) {
+                            val horizontalPadding = 12.dp.toPx()
+                            val usableWidth = size.width - (horizontalPadding * 2)
+
+                            if (usableWidth > 0f) {
+                                val tappedIndex = (
+                                        (tap.x - horizontalPadding) /
+                                                usableWidth *
+                                                chartMeasurements.lastIndex
+                                        ).roundToInt()
+
+                                selectedIndex = tappedIndex.coerceIn(
+                                    0,
+                                    chartMeasurements.lastIndex
+                                )
+                            }
+                        }
+                    }
+                }
+        ) {
+
+            if (chartMeasurements.isNotEmpty()) {
+
+                val horizontalPadding = 12.dp.toPx()
+                val verticalPadding = 16.dp.toPx()
+
+                val chartWidth = size.width - (horizontalPadding * 2)
+                val chartHeight = size.height - (verticalPadding * 2)
+
+                val points = values.mapIndexed { index, value ->
+
+                    val x = horizontalPadding +
+                            (index.toFloat() / values.lastIndex.coerceAtLeast(1)) *
+                            chartWidth
+
+                    val y = verticalPadding +
+                            chartHeight -
+                            (((value - minValue) / valueRange).toFloat() * chartHeight)
+
+                    Offset(x, y)
+                }
+
+                // Horizontal grid lines
+                for (i in 0..3) {
+
+                    val y = verticalPadding + (chartHeight / 3f) * i
+
+                    drawLine(
+                        color = Color.Gray.copy(alpha = 0.18f),
+                        start = Offset(horizontalPadding, y),
+                        end = Offset(size.width - horizontalPadding, y),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+
+                // Smooth trend path
+                val trendPath = Path().apply {
+
+                    moveTo(points.first().x, points.first().y)
+
+                    for (i in 0 until points.lastIndex) {
+
+                        val start = points[i]
+                        val end = points[i + 1]
+
+                        val controlPoint1 = Offset(
+                            x = (start.x + end.x) / 2f,
+                            y = start.y
+                        )
+
+                        val controlPoint2 = Offset(
+                            x = (start.x + end.x) / 2f,
+                            y = end.y
+                        )
+
+                        cubicTo(
+                            controlPoint1.x,
+                            controlPoint1.y,
+                            controlPoint2.x,
+                            controlPoint2.y,
+                            end.x,
+                            end.y
+                        )
+                    }
+                }
+
+                // Gradient area below the trend line
+                val fillPath = Path().apply {
+                    addPath(trendPath)
+                    lineTo(points.last().x, size.height - verticalPadding)
+                    lineTo(points.first().x, size.height - verticalPadding)
+                    close()
+                }
+
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF00A99D).copy(alpha = 0.30f),
+                            Color(0xFF00A99D).copy(alpha = 0.02f),
+                            Color.Transparent
+                        ),
+                        startY = verticalPadding,
+                        endY = size.height - verticalPadding
+                    )
+                )
+
+                // Teal trend line
+                drawPath(
+                    path = trendPath,
+                    color = Color(0xFF00A99D),
+                    style = Stroke(
+                        width = 3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                )
+
+                // Selected point and vertical indicator
+                val selectedPoint = points.getOrNull(selectedIndex)
+
+                selectedPoint?.let { point ->
+
+                    drawLine(
+                        color = Color(0xFF00A99D).copy(alpha = 0.45f),
+                        start = Offset(point.x, verticalPadding),
+                        end = Offset(point.x, size.height - verticalPadding),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+
+                    drawCircle(
+                        color = Color(0xFF00A99D).copy(alpha = 0.18f),
+                        radius = 13.dp.toPx(),
+                        center = point
+                    )
+
+                    drawCircle(
+                        color = Color(0xFF00A99D),
+                        radius = 6.dp.toPx(),
+                        center = point
+                    )
+
+                    drawCircle(
+                        color = Color.White,
+                        radius = 2.5.dp.toPx(),
+                        center = point
+                    )
+                }
+
+                // Measurement points
+                points.forEachIndexed { index, point ->
+
+                    val isLatest = index == points.lastIndex
+                    val isSelected = index == selectedIndex
+
+                    if (isLatest || isSelected) {
+                        drawCircle(
+                            color = Color(0xFF00A99D).copy(alpha = 0.16f),
+                            radius = 10.dp.toPx(),
+                            center = point
+                        )
+                    }
+
+                    drawCircle(
+                        color = if (isLatest || isSelected) {
+                            Color(0xFF00A99D)
+                        } else {
+                            Color(0xFF00A99D).copy(alpha = 0.65f)
+                        },
+                        radius = if (isLatest || isSelected) {
+                            4.dp.toPx()
+                        } else {
+                            3.dp.toPx()
+                        },
+                        center = point
+                    )
+                }
+            }
+        }
+
+        // Date labels
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+
+            Text(
+                text = chartMeasurements.firstOrNull()?.first?.let {
+                    SimpleDateFormat(
+                        "dd MMM",
+                        Locale.getDefault()
+                    ).format(Date(it))
+                } ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Text(
+                text = chartMeasurements.lastOrNull()?.first?.let {
+                    SimpleDateFormat(
+                        "dd MMM",
+                        Locale.getDefault()
+                    ).format(Date(it))
+                } ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

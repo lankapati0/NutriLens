@@ -75,12 +75,6 @@ fun MicronutrientScreen(
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = "Micronutrients",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
 
                 Text(
                     text = "Track your vitamins and minerals",

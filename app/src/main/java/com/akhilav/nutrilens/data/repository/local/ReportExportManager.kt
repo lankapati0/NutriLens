@@ -1,14 +1,18 @@
-package com.akhilav.nutrilens.data.repository
+package com.akhilav.nutrilens.data.repository.local
 
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import coil3.Bitmap
 import com.akhilav.nutrilens.data.local.entity.FoodConsumptionEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,18 +48,18 @@ class ReportExportManager @Inject constructor(
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = 24f
-            typeface = android.graphics.Typeface.create(
-                android.graphics.Typeface.DEFAULT,
-                android.graphics.Typeface.BOLD
+            typeface = Typeface.create(
+                Typeface.DEFAULT,
+                Typeface.BOLD
             )
         }
         canvas.drawText(title, 45f, 78f, paint)
 
         paint.color = Color.rgb(25, 49, 57)
         paint.textSize = 14f
-        paint.typeface = android.graphics.Typeface.create(
-            android.graphics.Typeface.DEFAULT,
-            android.graphics.Typeface.NORMAL
+        paint.typeface = Typeface.create(
+            Typeface.DEFAULT,
+            Typeface.NORMAL
         )
 
         var yPosition = 155f
@@ -92,9 +96,9 @@ class ReportExportManager @Inject constructor(
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = 23f
-                typeface = android.graphics.Typeface.create(
-                    android.graphics.Typeface.DEFAULT,
-                    android.graphics.Typeface.BOLD
+                typeface = Typeface.create(
+                    Typeface.DEFAULT,
+                    Typeface.BOLD
                 )
             }
 
@@ -154,10 +158,10 @@ class ReportExportManager @Inject constructor(
             appendLine("Date,Food Name,Quantity (g),Calories (kcal),Protein (g),Carbohydrates (g),Fat (g)")
 
             consumption.filterNotNull().forEach { item ->
-                val date = java.text.SimpleDateFormat(
+                val date = SimpleDateFormat(
                     "yyyy-MM-dd HH:mm",
-                    java.util.Locale.getDefault()
-                ).format(java.util.Date(item.consumedAt))
+                    Locale.getDefault()
+                ).format(Date(item.consumedAt))
                 appendLine(
                     listOf(
                         csvValue(date),

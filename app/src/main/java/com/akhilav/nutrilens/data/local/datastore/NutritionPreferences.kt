@@ -1,6 +1,7 @@
 package com.akhilav.nutrilens.data.local.datastore
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -10,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +25,7 @@ class NutritionPreferences @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     companion object{
+        val DIET_TYPE = stringPreferencesKey("diet_type")
         val DAILY_CALORIE_TARGET = doublePreferencesKey("daily_calorie_target")
         val DAILY_PROTEIN_TARGET = doublePreferencesKey("daily_protein_target")
         val DAILY_CARBS_TARGET = doublePreferencesKey("daily_carbs_target")
@@ -34,6 +37,15 @@ class NutritionPreferences @Inject constructor(
         val WATER_REMINDERS_ENABLED = booleanPreferencesKey("water_reminders_enabled")
         val WATER_REMINDER_HOUR = intPreferencesKey("water_reminder_hour")
         val WATER_REMINDER_MINUTE = intPreferencesKey("water_reminder_minute")
+        val SLEEP_BEDTIME_REMINDER_ENABLED = booleanPreferencesKey("sleep_bedtime_reminder_enabled")
+
+        val SLEEP_BEDTIME_REMINDER_HOUR = intPreferencesKey("sleep_bedtime_reminder_hour")
+        val SLEEP_BEDTIME_REMINDER_MINUTE = intPreferencesKey("sleep_bedtime_reminder_minute")
+        val SLEEP_WAKEUP_REMINDER_MINUTE = intPreferencesKey("sleep_wakeup_reminder_minute")
+
+        val SLEEP_WAKEUP_REMINDER_ENABLED = booleanPreferencesKey("sleep_wakeup_reminder_enabled")
+
+        val SLEEP_WAKEUP_REMINDER_HOUR = intPreferencesKey("sleep_wakeup_reminder_hour")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val VEGAN_ENABLED = booleanPreferencesKey("vegan_enabled")
         val VEGETARIAN_ENABLED = booleanPreferencesKey("vegetarian_enabled")
@@ -41,9 +53,15 @@ class NutritionPreferences @Inject constructor(
         val DAIRY_FREE_ENABLED = booleanPreferencesKey("dairy_free_enabled")
         val EGGETARIAN_ENABLED = booleanPreferencesKey("eggetarian_enabled")
         val NON_VEG_RESTRICTED_DAYS = stringSetPreferencesKey("non_veg_restricted_days")
-
         val HEIGHT_UNIT = stringPreferencesKey("height_unit")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        val WORKOUT_CHANGES_TOKEN = stringPreferencesKey("workout_changes_token")
+
+        val STEPS_CHANGES_TOKEN = stringPreferencesKey("steps_changes_token")
+
+        val DISTANCE_CHANGES_TOKEN = stringPreferencesKey("distance_changes_token")
+
+        val ACTIVITY_INTENSITY_CHANGES_TOKEN = stringPreferencesKey("activity_intensity_changes_token")
     }
 
     val dailyCalorieTarget: Flow<Double> = context.nutritionDataStore.data.map { preferences ->
@@ -83,6 +101,32 @@ class NutritionPreferences @Inject constructor(
             preferences[WATER_REMINDER_MINUTE] ?: 0
     }
 
+
+    val sleepBedtimeReminderEnabled: Flow<Boolean> = context.nutritionDataStore.data.map { preferences ->
+            preferences[SLEEP_BEDTIME_REMINDER_ENABLED] ?: false
+    }
+    val sleepBedtimeReminderMinute: Flow<Int> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[SLEEP_BEDTIME_REMINDER_MINUTE] ?: 0
+    }
+
+    val sleepWakeupReminderMinute: Flow<Int> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[SLEEP_WAKEUP_REMINDER_MINUTE] ?: 0
+    }
+    val sleepBedtimeReminderHour: Flow<Int> =
+        context.nutritionDataStore.data.map { preferences -> preferences[SLEEP_BEDTIME_REMINDER_HOUR] ?: 22
+    }
+
+    val sleepWakeupReminderEnabled: Flow<Boolean> =
+        context.nutritionDataStore.data.map { preferences -> preferences[SLEEP_WAKEUP_REMINDER_ENABLED] ?: false
+    }
+
+    val sleepWakeupReminderHour: Flow<Int> =
+        context.nutritionDataStore.data.map { preferences -> preferences[SLEEP_WAKEUP_REMINDER_HOUR] ?: 7
+    }
+
+
     val mealRemindersEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
             preferences[MEAL_REMINDERS_ENABLED] ?: false
@@ -102,15 +146,18 @@ class NutritionPreferences @Inject constructor(
         context.nutritionDataStore.data.map { preferences ->
             preferences[NOTIFICATIONS_ENABLED] ?: true
     }
-
+    val dietType: Flow<String> =
+        context.nutritionDataStore.data.map { preferences ->
+            preferences[DIET_TYPE] ?: "NOT_SET"
+    }
     val veganEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
-            preferences[VEGAN_ENABLED] ?: true
+            preferences[VEGAN_ENABLED] ?: false
     }
 
     val vegetarianEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
-            preferences[VEGETARIAN_ENABLED] ?: true
+            preferences[VEGETARIAN_ENABLED] ?: false
     }
     val nonVegRestrictedDays: Flow<Set<String>> =
         context.nutritionDataStore.data.map { preferences ->
@@ -118,16 +165,16 @@ class NutritionPreferences @Inject constructor(
     }
     val glutenFreeEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
-            preferences[GLUTEN_FREE_ENABLED] ?: true
+            preferences[GLUTEN_FREE_ENABLED] ?: false
     }
 
     val dairyFreeEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
-            preferences[DAIRY_FREE_ENABLED] ?: true
+            preferences[DAIRY_FREE_ENABLED] ?: false
     }
     val eggetarianEnabled: Flow<Boolean> =
         context.nutritionDataStore.data.map { preferences ->
-            preferences[EGGETARIAN_ENABLED] ?: true
+            preferences[EGGETARIAN_ENABLED] ?: false
     }
     val heightUnit: Flow<String> =
         context.nutritionDataStore.data.map { preferences ->
@@ -194,6 +241,42 @@ class NutritionPreferences @Inject constructor(
         }
     }
 
+
+    suspend fun saveSleepBedtimeReminderEnabled(enabled: Boolean) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[SLEEP_BEDTIME_REMINDER_ENABLED] = enabled
+        }
+    }
+    suspend fun saveSleepBedtimeReminderMinute(minute: Int) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[SLEEP_BEDTIME_REMINDER_MINUTE] = minute
+        }
+    }
+
+    suspend fun saveSleepWakeupReminderMinute(minute: Int) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[SLEEP_WAKEUP_REMINDER_MINUTE] = minute
+        }
+    }
+    suspend fun saveSleepBedtimeReminderHour(hour: Int) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[SLEEP_BEDTIME_REMINDER_HOUR] = hour
+        }
+    }
+
+    suspend fun saveSleepWakeupReminderEnabled(enabled: Boolean) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[SLEEP_WAKEUP_REMINDER_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveSleepWakeupReminderHour(hour: Int) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[SLEEP_WAKEUP_REMINDER_HOUR] = hour
+        }
+    }
+
+
     suspend fun saveNotificationEnabled(enabled: Boolean){
         context.nutritionDataStore.edit { preferences ->
             preferences[NOTIFICATIONS_ENABLED] = enabled
@@ -246,4 +329,26 @@ class NutritionPreferences @Inject constructor(
             preferences[WEIGHT_UNIT] = unit
         }
     }
+
+    suspend fun clearAllPreferences(){
+        context.nutritionDataStore.edit { preference ->
+            preference.clear()
+        }
+    }
+    suspend fun saveDietType(type: String) {
+        context.nutritionDataStore.edit { preferences ->
+            preferences[DIET_TYPE] = type
+        }
+    }
+
+    suspend fun saveFitnessGoalChangesToken(key: Preferences.Key<String>,token: String){
+        context.nutritionDataStore.edit { preferences ->
+            preferences[key] = token
+        }
+    }
+    suspend fun getFitnessGoalChangesToken(key: Preferences.Key<String>): String? {
+        return context.nutritionDataStore.data.first()[key]
+    }
+
+
 }

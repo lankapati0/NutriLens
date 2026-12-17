@@ -1,4 +1,4 @@
-package com.akhilav.nutrilens.data.repository.Auth
+package com.akhilav.nutrilens.data.repository.local.Auth
 
 import android.app.Activity
 import android.util.Log
@@ -103,7 +103,7 @@ class AuthRepository @Inject constructor(){
         onResult: (Result<FirebaseUser>, Boolean) -> Unit
     ) {
         val credential =
-            com.google.firebase.auth.PhoneAuthProvider
+            PhoneAuthProvider
                 .getCredential(verificationId, otp)
 
         auth.signInWithCredential(credential)
@@ -338,6 +338,54 @@ class AuthRepository @Inject constructor(){
             .build()
 
         PhoneAuthProvider.verifyPhoneNumber(options)
+    }
+
+    fun sendEmailVerification(onResult: (Result<Unit>) -> Unit){
+        val user = auth.currentUser
+        if (user == null) {
+            onResult(
+                Result.failure(
+                    Exception("No authenticated user found.")
+                )
+            )
+            return
+        }
+        user.sendEmailVerification()
+            .addOnCompleteListener { task ->
+                if(task.isSuccessful){
+                    onResult(Result.success(Unit))
+                } else {
+                    onResult(Result.failure(task.exception
+                        ?: Exception("Unable to send verification email.")))
+                }
+            }
+    }
+
+    // Reload user and check email verification
+    fun checkEmailVerification(onResult: (Result<Boolean>) -> Unit){
+        val user = auth.currentUser
+        if (user == null) {
+            onResult(
+                Result.failure(
+                    Exception("No authenticated user found.")
+                )
+            )
+            return
+        }
+        user.reload().addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                onResult(
+                    Result.success(user.isEmailVerified)
+                )
+            } else {
+                onResult(
+                    Result.failure(
+                        task.exception
+                            ?: Exception("Unable to check email verification.")
+                    )
+                )
+            }
+        }
     }
 
     fun signOut() {

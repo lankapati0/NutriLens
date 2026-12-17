@@ -1,6 +1,8 @@
 package com.akhilav.nutrilens.ui.screens.home
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.remote.creation.dsl.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +38,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.health.connect.client.PermissionController
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akhilav.nutrilens.ui.theme.BrandCoral
 import com.akhilav.nutrilens.ui.theme.BrandDeepTeal
@@ -42,6 +50,7 @@ import com.akhilav.nutrilens.ui.theme.BrandGold
 import com.akhilav.nutrilens.ui.theme.BrandMint
 import com.akhilav.nutrilens.ui.theme.BrandOceanTeal
 import com.akhilav.nutrilens.ui.component.GlassCard
+import com.akhilav.nutrilens.viewmodels.HealthConnect.HealthConnectViewModel
 import com.akhilav.nutrilens.viewmodels.HomeNutritionViewModel
 import com.akhilav.nutrilens.viewmodels.history.ScanHistoryViewModel
 import java.time.LocalTime
@@ -58,16 +67,43 @@ val greeting = when (currentHour) {
 @Composable
 fun HomeScreen(
     onScanClick: () -> Unit,
+    onDailyWellnessClick: () -> Unit,
     viewModel: HomeNutritionViewModel = hiltViewModel(),
-    scanHistoryViewModel: ScanHistoryViewModel = hiltViewModel()
+    scanHistoryViewModel: ScanHistoryViewModel = hiltViewModel(),
+    healthConnectViewModel: HealthConnectViewModel = hiltViewModel(),
 ) {
     val nutritionSummary by viewModel.nutritionSummary.collectAsStateWithLifecycle()
     val dailyCalorieTarget by viewModel.dailyCaloriesTarget.collectAsStateWithLifecycle()
     val dailyProteinTarget by viewModel.dailyProteinTarget.collectAsStateWithLifecycle()
     val dailyCarbsTarget by viewModel.dailyCarbsTarget.collectAsStateWithLifecycle()
     val dailyFatTarget by viewModel.dailyFatTarget.collectAsStateWithLifecycle()
-
     val scanHistory by scanHistoryViewModel.scanHistory.collectAsStateWithLifecycle()
+
+    val isHealthConnectAvailable by healthConnectViewModel.isAvailable.collectAsStateWithLifecycle()
+    val grantedHealthPermissions by healthConnectViewModel.grantedPermissions.collectAsStateWithLifecycle()
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { permissions ->
+        healthConnectViewModel.onPermissionsResult(permissions)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver {_, event ->
+            if(event == Lifecycle.Event.ON_RESUME){
+                healthConnectViewModel.refreshPermissions()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        healthConnectViewModel.refreshPermissions()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -114,6 +150,9 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     Surface(
+                        modifier = Modifier.clickable{
+                            onDailyWellnessClick()
+                        },
                         shape = RoundedCornerShape(50.dp),
                         color = Color.White.copy(0.2f)
                     ) {
@@ -132,6 +171,58 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(26.dp))
+
+        if (!isHealthConnectAvailable) {
+
+            Text(
+                text = "Health Connect is not available on this device.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+        } else if (
+            !grantedHealthPermissions.containsAll(
+                healthConnectViewModel.permissionsToRequest.intersect(healthConnectViewModel.readPermissions)
+            )
+        ) {
+
+            GlassCard (
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        text = "Connect Health Connect",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Connect your health data to sync weight, nutrition, water, activity and other health information.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Missing permissions:\n" +
+                                (healthConnectViewModel.permissionsToRequest - grantedHealthPermissions).joinToString("\n") ,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = {
+                            healthPermissionLauncher.launch(
+                                healthConnectViewModel.permissionsToRequest
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Connect")
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Daily Nutrition
         SectionTitle(

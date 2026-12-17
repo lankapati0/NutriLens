@@ -5,7 +5,7 @@ object IngredientLabelParser {
 
     private val packagingMarkers = listOf(
         "MANUFACTURER AND MARKETED BY",
-        "MARKETED BY",
+        "MARKETED BY","NUTONALIMFORMATION",
         "MANUFACTURER BY",
         "AFTER OPENING",
         "STORE IN A COOL",
@@ -42,7 +42,26 @@ object IngredientLabelParser {
         "BATCH NO",
         "BATCH NUMBER",
         "MRP",
-        "PRICE"
+        "PRICE",
+        "PRICE",
+        "INGREDIENTS MAY VARY",
+        "NUTRITION FACTS",
+        "NUTRITION INFORMATION",
+        "NUTRITIONAL INFORMATION",
+        "ALLERGEN INFORMATION",
+        "ALLERGEN WARNING",
+        "ALLERGY ADVICE",
+        "PREPARED IN",
+        "COUNTRY OF ORIGIN",
+        "PRODUCT OF",
+        "IMPORTER",
+        "PACKAGED FOR",
+        "CONTACT",
+        "WEBSITE",
+        "WWW.",
+        "MONTHS FROM MANUFACTURE",
+        "MONTHS EROM MANUFACTURE",
+        "EROM MANUFACTURE"
     )
 
     private fun findPackagingStart(text: String): Int {
@@ -75,15 +94,13 @@ object IngredientLabelParser {
                 )
             }
             .joinToString("\n") { it.text }
-            .replace(Regex("\\s+"), " ")
+            .replace(Regex("[ \t]+"), " ")
             .trim()
 
         val upperText = fullText.uppercase()
 
         val ingredientsHeader = listOf(
-            "INGREDIENTS",
-            "INGREDNENTS",
-            "NGREDNENTS"
+            "INGREDIENTS", "NGREDIENTS", "INGREDNENTS", "NGREDNENTS"
         ).firstOrNull {
             upperText.contains(it)
         }
@@ -97,15 +114,38 @@ object IngredientLabelParser {
         val contentStart = ingredientsStart +
                 (ingredientsHeader?.length ?: 0)
 
-        val containsStart = upperText.indexOf(
-            "CONTAINS",
-            contentStart
+        val mayContainStart = upperText.indexOf("MAY CONTAIN", contentStart)
+
+        val containsStart = generateSequence(
+            upperText.indexOf("CONTAINS", contentStart)
+        ) { previous ->
+            upperText.indexOf("CONTAINS", previous + "CONTAINS".length)
+        }.firstOrNull { index ->
+            !upperText.startsWith("MAY CONTAIN", index - 4) &&
+                    !upperText.startsWith(
+                        "CONTAINS PERMITTED NATURAL COLOUR",
+                        index
+                    )
+        } ?: -1
+
+        val nextSectionMarkers = listOf(
+            "NUTRITION FACTS",
+            "ALLERGEN ADVICE",
+            "NUTRITION INFORMATION",
+            "NUTRITIONAL INFORMATION",
+            "ALLERGEN INFORMATION",
+            "ALLERGEN WARNING",
+            "ALLERGY ADVICE",
+            "STORAGE INSTRUCTIONS",
+            "DIRECTIONS FOR USE",
+            "PREPARATION INSTRUCTIONS"
         )
 
-        val mayContainStart = upperText.indexOf(
-            "MAY CONTAIN",
-            contentStart
-        )
+        val nextSectionStart = nextSectionMarkers
+            .map { upperText.indexOf(it, contentStart) }
+            .filter { it >= 0 }
+            .minOrNull() ?: -1
+
 
         val packagingStart = findPackagingStart(
             fullText.substring(contentStart)
@@ -114,6 +154,7 @@ object IngredientLabelParser {
         val boundaries = listOf(
             containsStart,
             mayContainStart,
+            nextSectionStart,
             packagingStart
         ).filter {
             it >= contentStart
@@ -122,15 +163,47 @@ object IngredientLabelParser {
         val ingredientsEnd = boundaries.minOrNull()
             ?: fullText.length
 
-        val ingredients = fullText
+        val ingredientsRaw = fullText
             .substring(contentStart, ingredientsEnd)
             .trim()
             .trimStart(':', '-', ' ')
             .trimEnd('.', ':', ';')
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .joinToString("\n")
+
+        val ingredients = buildList {
+            val current = StringBuilder()
+            var parenthesisDepth = 0
+
+            ingredientsRaw.forEach { character ->
+                when (character) {
+                    '(' -> {
+                        parenthesisDepth++
+                        current.append(character)
+                    }
+
+                    ')' -> {
+                        parenthesisDepth =
+                            (parenthesisDepth - 1).coerceAtLeast(0)
+                        current.append(character)
+                    }
+
+                    ',' -> {
+                        if (parenthesisDepth == 0) {
+                            if (current.isNotBlank()) {
+                                add(current.toString().trim())
+                            }
+                            current.clear()
+                        } else {
+                            current.append(character)
+                        }
+                    }
+                    else -> current.append(character)
+                }
+            }
+
+            if (current.isNotBlank()) {
+                add(current.toString().trim())
+            }
+        }.joinToString("\n")
 
         fun extractStatement(
             start: Int,
@@ -156,13 +229,19 @@ object IngredientLabelParser {
 
         val containsStatement = extractStatement(
             containsStart,
-            mayContainStart
+            if(mayContainStart > containsStart) mayContainStart else -1
         )
 
         val mayContainStatement = extractStatement(
             mayContainStart,
             -1
         )
+        fun correctAllergenOcr(text: String?): String? {
+            return text
+                ?.replace(Regex("\\bSOIDS\\b", RegexOption.IGNORE_CASE), "SOLIDS")
+                ?.trim()
+        }
+
 
         if (
             ingredients.isBlank() &&
@@ -174,8 +253,8 @@ object IngredientLabelParser {
 
         return IngredientLabelData(
             ingredientsText = ingredients,
-            containsStatement = containsStatement,
-            mayContainStatement = mayContainStatement
+            containsStatement = correctAllergenOcr(containsStatement),
+            mayContainStatement = correctAllergenOcr(mayContainStatement),
         )
     }
 }

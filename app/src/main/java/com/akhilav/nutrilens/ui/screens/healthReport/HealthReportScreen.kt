@@ -128,12 +128,6 @@ fun HealthReportScreen(){
         // Health Report Title
         item {
             Text(
-                text = "Your Health Reports",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
                 text = "Track your health progress and understand your trends.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

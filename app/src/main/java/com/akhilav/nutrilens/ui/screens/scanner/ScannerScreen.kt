@@ -236,6 +236,9 @@ fun ScannerScreen(
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
+    LaunchedEffect(Unit) {
+        viewModel.retryPendingHealthConnectUploads()
+    }
 
     if (product != null) {
         ProductNutritionScreen(

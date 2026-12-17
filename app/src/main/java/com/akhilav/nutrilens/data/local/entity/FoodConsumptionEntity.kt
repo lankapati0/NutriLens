@@ -1,9 +1,14 @@
 package com.akhilav.nutrilens.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
-@Entity(tableName = "food_consumption")
+@Entity(tableName = "food_consumption", indices = [
+    Index(value = ["healthConnectRecordId"], unique = true)
+])
 data class FoodConsumptionEntity(
     @PrimaryKey(autoGenerate = true)
     val id:Long = 0,
@@ -25,5 +30,10 @@ data class FoodConsumptionEntity(
     val magnesium: Double? = null,
     val zinc: Double? = null,
     val mealType: String = "Other",
-    val consumedAt: Long = System.currentTimeMillis()
+    val consumedAt: Long = System.currentTimeMillis(),
+    val healthConnectRecordId: String? = null,
+    @ColumnInfo(defaultValue = "'NOT_TRACKED'")
+    val healthConnectSyncStatus: String = "PENDING",
+    @ColumnInfo(defaultValue = "''")
+    val healthConnectClientRecordId: String = UUID.randomUUID().toString()
 )

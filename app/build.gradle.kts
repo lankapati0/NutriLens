@@ -33,8 +33,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         compose = true
@@ -53,17 +53,27 @@ dependencies {
     implementation(libs.androidx.compose.remote.creation.core)
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.text)
+    implementation(libs.androidx.compose.ui.ui)
+    implementation(libs.androidx.foundation)
     implementation(libs.androidx.foundation.layout)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
+    // SplashScreen
+    implementation(libs.androidx.core.splashscreen)
+    // Google Maps
+//    implementation(libs.maps.compose)
+    implementation(libs.play.services.location)
+    implementation(libs.maplibre.android)
     // Hilt
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.material3)
     implementation(libs.ui)
+    implementation(libs.ui.graphics)
     ksp(libs.hilt.compiler)
-
+    ksp(libs.kotlin.metadata.jvm)
 // Navigation
     implementation(libs.androidx.navigation.compose)
 
@@ -82,7 +92,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
 
-    implementation("androidx.health.connect:connect-client:1.2.0-alpha06")
+
 // ML Kit
     implementation(libs.mlkit.barcode)
     implementation("com.google.mlkit:image-labeling:17.0.9")
@@ -106,7 +116,10 @@ dependencies {
 
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-database")
+    implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
+    implementation("com.hbb20:ccp:2.7.3")
 // Compose icons
     implementation(libs.androidx.compose.icons.extended)
 

@@ -1,4 +1,4 @@
-package com.akhilav.nutrilens.utils
+package com.akhilav.nutrilens.utils.workers
 
 import android.content.Context
 import androidx.work.Data

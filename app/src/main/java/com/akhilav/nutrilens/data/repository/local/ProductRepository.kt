@@ -1,18 +1,23 @@
-package com.akhilav.nutrilens.data.repository
+package com.akhilav.nutrilens.data.repository.local
 
 import com.akhilav.nutrilens.data.local.dao.ProductDao
 import com.akhilav.nutrilens.data.local.entity.ProductEntity
 import com.akhilav.nutrilens.data.remote.api.OpenFoodFactsApi
 import com.akhilav.nutrilens.data.remote.dto.ProductDto
+import com.akhilav.nutrilens.data.repository.remote.firebase.FirestoreFoodRepository
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import kotlin.collections.emptyList
 
 class ProductRepository @Inject constructor(
     private val productDao: ProductDao,
-    private val api: OpenFoodFactsApi
+    private val api: OpenFoodFactsApi,
+    private val firestoreFoodRepository: FirestoreFoodRepository
 ) {
     suspend fun getProduct(barcode: String): ProductEntity? {
+
+        val cleanBarcode = barcode.trim()
+        if (cleanBarcode.isBlank()) return null
 
         // Check local database first
         val cachedProduct = productDao.getProductByBarcode(barcode)
@@ -20,14 +25,26 @@ class ProductRepository @Inject constructor(
         if (cachedProduct != null) {
             return cachedProduct
         }
-
+        // 2. Check NutriLens Firestore database
+        try{
+            val firstoreProduct = firestoreFoodRepository.getProduct(cleanBarcode)
+            if(firstoreProduct != null){
+                val product = firstoreProduct.toEntity(cleanBarcode)
+                productDao.insertProduct(product)
+                return product
+            }
+        }catch (e: Exception){
+            e.printStackTrace()
+            // Continue to Open Food Facts if Firestore fails
+        }
+        // 3. Check Open Food Facts API
         return try {
-            val response = api.getProduct(barcode)
+            val response = api.getProduct(cleanBarcode)
             if (response.isSuccessful) {
                 val body = response.body()
 
                 if (body?.status == 1 && body.product != null) {
-                    val product = body.product.toEntity(barcode)
+                    val product = body.product.toEntity(cleanBarcode)
                     productDao.insertProduct(product)
                     product
                 } else {
@@ -35,9 +52,9 @@ class ProductRepository @Inject constructor(
                 }
             } else {
                 null
-
             }
         } catch (e: Exception) {
+            e.printStackTrace()
             null
         }
     }
@@ -120,4 +137,30 @@ class ProductRepository @Inject constructor(
     fun getFavoriteProducts(): Flow<List<ProductEntity>>{
         return productDao.getFavoriteProduct()
     }
+
+    suspend fun getProductDtoFromOpenFoodFacts(barcode: String): ProductDto?{
+        val cleanBarcode = barcode.trim()
+        if (cleanBarcode.isBlank()) return null
+
+        return try{
+            val response = api.getProduct(cleanBarcode)
+
+            if(response.isSuccessful){
+                val body = response.body()
+                if(body?.status == 1){
+                    body.product
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        }catch (e: Exception){
+            e.printStackTrace()
+            null
+        }
+    }
+
+
+
 }
